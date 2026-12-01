@@ -157,6 +157,25 @@ PY
 dc exec -T n8n sh -c 'cat > /tmp/safi_creds.json' < "${TMP_CREDS}"
 dc exec -T n8n sh -c 'n8n import:credentials --input=/tmp/safi_creds.json && rm -f /tmp/safi_creds.json'
 
+# Verify safi-listmonk-tx-api authenticates cleanly against Listmonk without printing any secret
+dc exec -T n8n node -e '
+  const { execSync } = require("child_process");
+  const raw = execSync("n8n export:credentials --id=safi-listmonk-tx-api --decrypted", { encoding: "utf8" });
+  const arr = JSON.parse(raw.slice(raw.indexOf("[")));
+  const auth = arr[0].data.value;
+  fetch("http://listmonk:9000/api/templates", { headers: { Authorization: auth } })
+    .then(r => {
+      if (r.status !== 200) {
+        console.error("[n8n-init][ERROR] Listmonk TX credential check returned HTTP " + r.status);
+        process.exit(1);
+      }
+    })
+    .catch(err => {
+      console.error("[n8n-init][ERROR] Listmonk TX credential check failed:", err.message);
+      process.exit(1);
+    });
+'
+
 # 3. Import workflows if present and activate them (injecting REMINDER_CRON into wf05 cleanly)
 if compgen -G "${REPO_ROOT}/n8n/workflows/*.json" >/dev/null; then
   dc exec -T -e REMINDER_CRON_VAL="${REMINDER_CRON:-*/1 * * * *}" n8n sh -c '
@@ -176,7 +195,7 @@ if compgen -G "${REPO_ROOT}/n8n/workflows/*.json" >/dev/null; then
   '
   for wf in "${REPO_ROOT}"/n8n/workflows/*.json; do
     wf_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "${wf}")"
-    dc exec -T n8n n8n update:workflow --id="${wf_id}" --active=true >/dev/null || true
+    dc exec -T n8n n8n update:workflow --id="${wf_id}" --active=true >/dev/null
   done
   dc restart n8n >/dev/null
   for _ in $(seq 1 45); do

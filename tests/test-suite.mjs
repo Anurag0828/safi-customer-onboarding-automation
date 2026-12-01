@@ -156,7 +156,9 @@ let caseAEvidence0 = null;
 let caseAInviteNotifId = null;
 
 async function runTests() {
-  await waitHealthy('n8n');
+  for (const svc of ['postgres', 'listmonk', 'validator', 'n8n', 'portal']) {
+    await waitHealthy(svc);
+  }
   // --- A01: Stack health, pinned manifest & hashes ---
   try {
     const psOut = dc(['ps', '--format', '{{.Name}}:{{.Health}}']);
