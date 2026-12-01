@@ -48,7 +48,7 @@ Exported n8n workflows (`n8n/workflows/*.json`) **never carry secrets or credent
 - **Fields (from `.env`):**
   - **User:** `${N8N_OWNER_EMAIL}`
   - **Password:** `${N8N_OWNER_PASSWORD}`
-- **Notes:** Protects n8n Form Trigger UI endpoints (`wf01`) so only authenticated SAFI staff can submit forms.
+- **Notes:** Protects n8n Form Trigger UI endpoints (`wf08`) so only authenticated SAFI staff can submit forms.
 
 ---
 

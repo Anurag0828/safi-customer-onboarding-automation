@@ -32,7 +32,7 @@
       "position": [440, 300],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT c.case_id, c.contact_reference, c.business_name, c.authorized_contact_flag, c.opt_out_flag, c.state, c.revision, c.next_action, (SELECT value::integer FROM app_settings WHERE key = 'listmonk_template_invitation_id') AS template_id FROM cases c WHERE c.case_id = $1;",
+        "query": "SELECT c.case_id, c.contact_reference, c.business_name, c.authorized_contact_flag, c.opt_out_flag, c.state, c.revision, c.next_action, (SELECT value::integer FROM app_settings WHERE key = 'listmonk_template_invitation_id') AS template_id, coalesce((SELECT max(sequence) FROM notifications n WHERE n.case_id = c.case_id AND n.purpose = 'INVITATION' AND n.delivery_state = 'FAILED_PRE_SEND'), 0) + 1 AS next_seq FROM cases c WHERE c.case_id = $1;",
         "options": {
           "queryReplacement": "={{ [ ($json.body ?? $json).case_id ] }}"
         }
@@ -51,7 +51,7 @@
       "typeVersion": 2,
       "position": [680, 300],
       "parameters": {
-        "jsCode": "const req = $('Invite Webhook').first().json.body ?? $('Invite Webhook').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nif (rows.length === 0) {\n  return [{ json: { gate: 'NOT_FOUND', httpStatus: 404, message: 'Case not found' } }];\n}\nconst c = rows[0];\nconst expectedRev = Number(req.expected_revision);\nif (!Number.isInteger(expectedRev) || expectedRev !== Number(c.revision)) {\n  return [{ json: { gate: 'STALE_REVISION', httpStatus: 409, actual_revision: c.revision, message: 'Stale revision' } }];\n}\nif (c.state !== 'NEW') {\n  return [{ json: { gate: 'INVALID_STATE', httpStatus: 409, state: c.state, message: `Invitation only valid in NEW state, got ${c.state}` } }];\n}\nif (!c.authorized_contact_flag || c.opt_out_flag) {\n  return [{ json: { gate: 'SUPPRESSED', httpStatus: 403, message: 'Recipient opted out or unauthorized' } }];\n}\nconst allowlist = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst recipient = String(c.contact_reference || '').trim().toLowerCase();\nif (!allowlist.includes(recipient)) {\n  return [{ json: {\n    gate: 'NOT_ALLOWLISTED',\n    httpStatus: 403,\n    case_id: c.case_id,\n    revision: c.revision,\n    actor: req.actor || 'staff-operator',\n    message: 'Recipient is outside ALLOWED_TEST_RECIPIENTS'\n  } }];\n}\nconst nextAction = req.next_action || 'Confirm Owner-funded AWS, billing/budget, and delegated IAM responsibilities';\nreturn [{ json: {\n  gate: 'ALLOW',\n  case_id: c.case_id,\n  revision: c.revision,\n  actor: req.actor || 'staff-operator',\n  recipient: c.contact_reference,\n  business_name: c.business_name,\n  template_id: Number(c.template_id),\n  next_action: nextAction,\n  notification_key: `${c.case_id}:invitation:INVITATION:1`\n} }];"
+        "jsCode": "const req = $('Invite Webhook').first().json.body ?? $('Invite Webhook').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nif (rows.length === 0) {\n  return [{ json: { gate: 'NOT_FOUND', httpStatus: 404, message: 'Case not found' } }];\n}\nconst c = rows[0];\nconst expectedRev = Number(req.expected_revision);\nif (!Number.isInteger(expectedRev) || expectedRev !== Number(c.revision)) {\n  return [{ json: { gate: 'STALE_REVISION', httpStatus: 409, actual_revision: c.revision, message: 'Stale revision' } }];\n}\nif (c.state !== 'NEW') {\n  return [{ json: { gate: 'INVALID_STATE', httpStatus: 409, state: c.state, message: `Invitation only valid in NEW state, got ${c.state}` } }];\n}\nif (!c.authorized_contact_flag || c.opt_out_flag) {\n  return [{ json: { gate: 'SUPPRESSED', httpStatus: 403, message: 'Recipient opted out or unauthorized' } }];\n}\nconst allowlist = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst recipient = String(c.contact_reference || '').trim().toLowerCase();\nif (!allowlist.includes(recipient)) {\n  return [{ json: {\n    gate: 'NOT_ALLOWLISTED',\n    httpStatus: 403,\n    case_id: c.case_id,\n    revision: c.revision,\n    actor: req.actor || 'staff-operator',\n    message: 'Recipient is outside ALLOWED_TEST_RECIPIENTS'\n  } }];\n}\nconst nextAction = req.next_action || 'Confirm Owner-funded AWS, billing/budget, and delegated IAM responsibilities';\nconst seq = Number(c.next_seq || 1);\nreturn [{ json: {\n  gate: 'ALLOW',\n  case_id: c.case_id,\n  revision: c.revision,\n  actor: req.actor || 'staff-operator',\n  recipient: c.contact_reference,\n  business_name: c.business_name,\n  template_id: Number(c.template_id),\n  next_action: nextAction,\n  sequence: seq,\n  notification_key: `${c.case_id}:invitation:INVITATION:${seq}`\n} }];"
       }
     },
     {
@@ -83,7 +83,7 @@
       "position": [1160, 480],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) SELECT $1, 'RECIPIENT_REJECTED', $2, $3, 'REJECTED', jsonb_build_object('gate', $4) WHERE $4 = 'NOT_ALLOWLISTED';",
+        "query": "SELECT onboarding_append_evidence($1, 'RECIPIENT_REJECTED', $2, $3, 'REJECTED', jsonb_build_object('gate', $4)) WHERE $4 = 'NOT_ALLOWLISTED';",
         "options": {
           "queryReplacement": "={{ [ $json.case_id || null, $json.actor || 'staff-operator', $json.revision || 0, $json.gate ] }}"
         }
@@ -115,9 +115,9 @@
       "position": [1160, 200],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM onboarding_claim_notification($1, $2, 'INVITATION', 'invitation', 1, $3, $4);",
+        "query": "SELECT * FROM onboarding_claim_notification($1, $2, 'INVITATION', 'invitation', $3, $4, $5);",
         "options": {
-          "queryReplacement": "={{ [ $json.notification_key, $json.case_id, $json.template_id, $json.actor ] }}"
+          "queryReplacement": "={{ [ $json.notification_key, $json.case_id, $json.sequence, $json.template_id, $json.actor ] }}"
         }
       },
       "credentials": {
@@ -253,7 +253,7 @@
       "position": [2320, 40],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH upd_n AS (UPDATE notifications SET delivery_state = 'SENT', provider_response = $2::jsonb, updated_at = now() WHERE notification_id = $1::uuid RETURNING notification_id) SELECT * FROM onboarding_update_case($3, $4, $5, 'INVITED', $6, 'acknowledgements', $7::timestamptz, NULL, NULL, false, NULL, 'Staff-approved invitation dispatched via Listmonk');",
+        "query": "SELECT u.* FROM onboarding_record_notification_outcome($1::uuid, $3, 'SENT', $2::jsonb, $5, $4, $7::timestamptz) r CROSS JOIN LATERAL onboarding_update_case($3, $4, $5, 'INVITED', $6, 'acknowledgements', $7::timestamptz, NULL, NULL, false, NULL, 'Staff-approved invitation dispatched via Listmonk', NULL, NULL, NULL, true) u;",
         "options": {
           "queryReplacement": "={{ [ $json.notification_id, JSON.stringify($json.provider_meta), $json.case_id, $json.expected_revision, $json.actor, $json.next_action, $json.due_at ] }}"
         }
@@ -285,7 +285,7 @@
       "position": [2320, 220],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH upd_n AS (UPDATE notifications SET delivery_state = $2, provider_response = $3::jsonb, updated_at = now() WHERE notification_id = $1::uuid RETURNING notification_id) INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($4, CASE WHEN $2 = 'DELIVERY_UNKNOWN' THEN 'DELIVERY_UNKNOWN_FLAGGED' ELSE 'INVITATION_PRE_SEND_FAILED' END, $5, $6, CASE WHEN $2 = 'DELIVERY_UNKNOWN' THEN 'DELIVERY_UNKNOWN' ELSE 'FAILED_SAFE' END, $3::jsonb) RETURNING record_id;",
+        "query": "SELECT * FROM onboarding_record_notification_outcome($1::uuid, $4, $2, $3::jsonb, $5, $6, NULL);",
         "options": {
           "queryReplacement": "={{ [ $json.notification_id, $json.outcome, JSON.stringify($json.provider_meta), $json.case_id, $json.actor, $json.expected_revision ] }}"
         }
@@ -308,9 +308,116 @@
         "responseBody": "={{ { status: $('Classify Delivery Outcome').first().json.outcome, notification_id: $('Classify Delivery Outcome').first().json.notification_id, case_id: $('Classify Delivery Outcome').first().json.case_id, evidence_record_id: $json.record_id } }}",
         "options": { "responseCode": 502 }
       }
+    },
+    {
+      "id": "wf02-reconcile-wh",
+      "name": "Reconcile Notification Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 680],
+      "webhookId": "safi-wf02-reconcile-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi/notifications/reconcile",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-staff-webhook-auth",
+          "name": "Staff Webhook Auth"
+        }
+      }
+    },
+    {
+      "id": "wf02-reconcile-val",
+      "name": "Validate Reconcile Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 680],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body ?? $input.first().json;\nconst res = String(b.resolution || '').toUpperCase();\nif (!b.case_id || !b.notification_id || !['DELIVERED_VERIFIED', 'FAILED_PRE_SEND'].includes(res) || !b.reason) {\n  return [{ json: { valid: false, message: 'case_id, notification_id, resolution (DELIVERED_VERIFIED|FAILED_PRE_SEND), and reason are required' } }];\n}\nreturn [{ json: {\n  valid: true,\n  case_id: b.case_id,\n  notification_id: b.notification_id,\n  resolution: res,\n  evidence_ref: b.evidence_ref || '',\n  actor: b.actor || 'staff-operator',\n  reason: b.reason\n} }];"
+      }
+    },
+    {
+      "id": "wf02-reconcile-if",
+      "name": "Reconcile Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [680, 680],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-rec-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf02-reconcile-400",
+      "name": "Respond 400 Invalid Reconcile",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [920, 820],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'INVALID_REQUEST', message: $json.message } }}",
+        "options": { "responseCode": 400 }
+      }
+    },
+    {
+      "id": "wf02-reconcile-db",
+      "name": "Postgres Reconcile Notification",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [920, 600],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM onboarding_reconcile_notification($1::uuid, $2, $3, $4, $5, $6);",
+        "options": {
+          "queryReplacement": "={{ [ $json.notification_id, $json.case_id, $json.resolution, $json.evidence_ref, $json.actor, $json.reason ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-reconcile-resp",
+      "name": "Respond Reconcile Outcome",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1160, 600],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.out_status, notification_id: $json.out_notification_id, delivery_state: $json.out_delivery_state, evidence_record_id: $json.out_record_id } }}",
+        "options": {
+          "responseCode": "={{ $json.out_status === 'RECONCILED' ? 200 : ($json.out_status === 'CASE_NOT_FOUND' || $json.out_status === 'NOTIFICATION_NOT_FOUND' ? 404 : 409) }}"
+        }
+      }
     }
   ],
   "connections": {
+    "Reconcile Notification Webhook": { "main": [[{ "node": "Validate Reconcile Payload", "type": "main", "index": 0 }]] },
+    "Validate Reconcile Payload": { "main": [[{ "node": "Reconcile Valid?", "type": "main", "index": 0 }]] },
+    "Reconcile Valid?": {
+      "main": [
+        [{ "node": "Postgres Reconcile Notification", "type": "main", "index": 0 }],
+        [{ "node": "Respond 400 Invalid Reconcile", "type": "main", "index": 0 }]
+      ]
+    },
+    "Postgres Reconcile Notification": { "main": [[{ "node": "Respond Reconcile Outcome", "type": "main", "index": 0 }]] },
     "Invite Webhook": { "main": [[{ "node": "Load Case And Template ID", "type": "main", "index": 0 }]] },
     "Load Case And Template ID": { "main": [[{ "node": "Evaluate Eligibility And Allowlist", "type": "main", "index": 0 }]] },
     "Evaluate Eligibility And Allowlist": { "main": [[{ "node": "Gate Allowed?", "type": "main", "index": 0 }]] },

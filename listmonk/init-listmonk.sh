@@ -49,7 +49,7 @@ RESULT_JSON="$(docker run --rm -i \
   -e SMTP_PASSWORD="${SMTP_PASSWORD}" \
   -e SMTP_TLS_TYPE="${SMTP_TLS_TYPE}" \
   -e SENDER_EMAIL="${SENDER_EMAIL}" \
-  node:22.14.0-alpine@sha256:9bef0ef1e268f60627da9ba7d7605e8831d5b56ad07487d24d1aa386336d1944 \
+  node:22.15.0-alpine@sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd \
   node - < "${SCRIPT_DIR}/bootstrap.mjs")"
 
 # 3. Store template IDs in onboarding.app_settings and export token to caller if requested
@@ -73,8 +73,7 @@ dc exec -T postgres psql -v ON_ERROR_STOP=1 -U "${POSTGRES_ADMIN_USER}" -d "${ON
 INSERT INTO app_settings (key, value) VALUES
   ('listmonk_template_invitation_id', '${INV_ID}'),
   ('listmonk_template_reminder_id', '${REM_ID}'),
-  ('listmonk_template_handoff_id', '${HND_ID}'),
-  ('listmonk_tx_api_token', '${TX_TOKEN}')
+  ('listmonk_template_handoff_id', '${HND_ID}')
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
 SQL
 

@@ -64,6 +64,15 @@
       "type": "string",
       "maxLength": 500
     },
+    "receipt_notification_id": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "receipt_evidence_ref": {
+      "type": ["string", "null"],
+      "minLength": 3,
+      "maxLength": 300
+    },
     "checklist_patch": {
       "type": "object",
       "additionalProperties": false,

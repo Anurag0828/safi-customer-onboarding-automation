@@ -14,11 +14,13 @@ load_env_file "${ENV_FILE}"
 
 export ENV_FILE
 export REPO_ROOT
+GIT_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo 'UNCOMMITTED')"
+export GIT_SHA
 
 if command -v node >/dev/null 2>&1 && command -v docker >/dev/null 2>&1; then
   node "${SCRIPT_DIR}/test-suite.mjs"
 else
-  RUNNER_IMAGE="safi-onboarding-test-runner:1.1.0"
+  RUNNER_IMAGE="safi-onboarding-test-runner:1.2.0"
   docker build -q -t "${RUNNER_IMAGE}" -f "${SCRIPT_DIR}/Dockerfile" "${SCRIPT_DIR}" >/dev/null
   docker run --rm -i \
     --network host \
@@ -29,6 +31,7 @@ else
     --env-file "${ENV_FILE}" \
     -e ENV_FILE="${ENV_FILE}" \
     -e REPO_ROOT="${REPO_ROOT}" \
+    -e GIT_SHA="${GIT_SHA}" \
     "${RUNNER_IMAGE}" \
     node "${SCRIPT_DIR}/test-suite.mjs"
 fi

@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-11-30T21:22:17.796Z",
+  "generated_at_utc": "2026-12-01T13:02:58.221Z",
   "environment_disclosure": "Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.",
-  "git_sha": "b1fecbb03b1a5227bb009acc2a49f78150904af9",
+  "git_sha": "c349d59661a1da4ac46bd1edec07404efa56aa8f",
   "results": [
     {
       "id": "A01",
@@ -16,19 +16,19 @@
       "id": "A02",
       "status": "PASS",
       "expected": "Two cases created; invalid JSON, duplicate idempotency_key, and unauthenticated call rejected",
-      "observed": "Created local-case-a-a0c77bea & local-case-b-a0c77bea; rejected unauth (403), invalid JSON (400), duplicate (409)",
+      "observed": "Created local-case-a-fb592f78 & local-case-b-fb592f78; rejected unauth (403), invalid JSON (400), duplicate (409)",
       "evidence": {
-        "caseA": "local-case-a-a0c77bea",
-        "caseB": "local-case-b-a0c77bea"
+        "caseA": "local-case-a-fb592f78",
+        "caseB": "local-case-b-fb592f78"
       }
     },
     {
       "id": "A03",
-      "status": "PASS",
-      "expected": "Real Listmonk invitation sent via configured SMTP, unapproved recipient rejected (403), acknowledgement recorded (confirm inbox receipt manually per SOW 5.3)",
-      "observed": "Sent invitation 6e4759d2-80a7-426d-a5c6-3ca7d394ee94; unapproved rejected (403); Case A state IN_PROGRESS rev 3",
+      "status": "PENDING_MAILBOX_CONFIRMATION",
+      "expected": "Real Listmonk invitation dispatched (SENT), unapproved recipient rejected (403); operator confirms mailbox manually before marking DELIVERED_VERIFIED (SOW 5.3)",
+      "observed": "Dispatched invitation b2b60300-e37c-4bfd-8759-ecfaf323665e (delivery_state=SENT); unapproved rejected (403); Case A state IN_PROGRESS rev 3; inbox confirmation pending manual check",
       "evidence": {
-        "notification_id": "6e4759d2-80a7-426d-a5c6-3ca7d394ee94",
+        "notification_id": "b2b60300-e37c-4bfd-8759-ecfaf323665e",
         "revision": 3
       }
     },
@@ -36,16 +36,16 @@
       "id": "A04",
       "status": "PASS",
       "expected": "Real AI guidance proposed valid step without advancing state; staff confirmed",
-      "observed": "AI proposed 'confirm_billing_budget'; state stayed unchanged until staff update rev 4",
+      "observed": "AI proposed 'await_customer_reply'; state stayed unchanged until staff update rev 4",
       "evidence": {
-        "evidence_record_id": "d94e5404-8986-4fe4-a23f-6d10d8a72948"
+        "evidence_record_id": "3f1dc140-2c68-4d6c-9384-13bf9528e4e1"
       }
     },
     {
       "id": "A05",
       "status": "PASS",
       "expected": "Case state and evidence persist after n8n restart with no duplicate invitation",
-      "observed": "Restarted n8n; local-case-a-a0c77bea persisted at AWAITING_CUSTOMER rev 5 with 1 invitation",
+      "observed": "Restarted n8n; local-case-a-fb592f78 persisted at AWAITING_CUSTOMER rev 5 with 1 invitation",
       "evidence": {
         "revision": 5
       }
@@ -54,25 +54,25 @@
       "id": "A06",
       "status": "PASS",
       "expected": "Stale revision rejected (409), correction appended with earlier_record_id, UPDATE/DELETE blocked",
-      "observed": "Rejected stale rev; correction appended (4f9aeb9a-14a6-4a89-90cf-d954e41d86c9); DB blocked UPDATE/DELETE",
+      "observed": "Rejected stale rev; correction appended (f4a4b497-cfe7-48bb-969d-f1268b6ad930); DB blocked UPDATE/DELETE",
       "evidence": {
-        "correction_record_id": "4f9aeb9a-14a6-4a89-90cf-d954e41d86c9"
+        "correction_record_id": "f4a4b497-cfe7-48bb-969d-f1268b6ad930"
       }
     },
     {
       "id": "A07",
-      "status": "PASS",
-      "expected": "Reminder dispatched via configured SMTP and replay of same notification_key blocked (confirm inbox receipt manually per SOW 5.3)",
-      "observed": "Sent reminder eff3f708-2e35-42db-9976-1a63ab655349; replay returned ALREADY_CLAIMED",
+      "status": "PENDING_MAILBOX_CONFIRMATION",
+      "expected": "Reminder dispatched via configured SMTP (SENT) and replay of same notification_key blocked (ALREADY_CLAIMED); confirm inbox receipt manually per SOW 5.3",
+      "observed": "Dispatched reminder 23794dd0-e60e-405f-afa4-f83fa6dab635; replay returned ALREADY_CLAIMED; inbox confirmation pending manual check",
       "evidence": {
-        "notification_id": "eff3f708-2e35-42db-9976-1a63ab655349"
+        "notification_id": "23794dd0-e60e-405f-afa4-f83fa6dab635"
       }
     },
     {
       "id": "A08",
       "status": "PASS",
       "expected": "Suspended/opted-out cases send nothing; ambiguous timeout flags DELIVERY_UNKNOWN and blocks auto-resend; zero secret leaks",
-      "observed": "Verified suppression for SUSPENDED and opt_out_flag=true; paused Listmonk triggered DELIVERY_UNKNOWN and blocked retry (BLOCKED_DELIVERY_UNKNOWN); zero secrets in evidence",
+      "observed": "Verified suppression for SUSPENDED and opt_out_flag=true; paused Listmonk triggered DELIVERY_UNKNOWN and blocked retry (BLOCKED_DELIVERY_UNKNOWN); zero secrets in DB or workflows",
       "evidence": {}
     },
     {
@@ -95,28 +95,56 @@
       "id": "N02",
       "status": "PASS",
       "expected": "SQL injection/invalid intake rejected and cases table intact",
-      "observed": "Rejected invalid payload (400); cases table row count intact (26)",
+      "observed": "Rejected invalid payload (400); cases table row count intact (15)",
       "evidence": {}
     },
     {
       "id": "N03",
       "status": "PASS",
       "expected": "Cancelled case cannot be resumed",
-      "observed": "Resume on cancelled local-case-b-a0c77bea rejected (409 TERMINAL_CANCELLED)",
+      "observed": "Resume on cancelled local-case-b-fb592f78 rejected (409 TERMINAL_CANCELLED)",
       "evidence": {}
     },
     {
       "id": "N04",
       "status": "PASS",
       "expected": "Reminder sequence beyond max 3 is suppressed",
-      "observed": "4th reminder attempt on local-case-cap-a0c77bea returned SUPPRESSED_OVER_LIMIT",
+      "observed": "4th reminder attempt on local-case-cap-fb592f78 returned SUPPRESSED_OVER_LIMIT",
+      "evidence": {}
+    },
+    {
+      "id": "N06",
+      "status": "PASS",
+      "expected": "State machine, update idempotency, transactional receipt, and post-handoff lock enforced",
+      "observed": "Blocked invalid transitions & post-handoff edit (409); stale receipt left SENT intact; idempotent update replay stayed at rev 3",
+      "evidence": {}
+    },
+    {
+      "id": "N05",
+      "status": "PASS",
+      "expected": "Future due_at prevents premature reminder dispatch",
+      "observed": "Reminder run for local-case-sm-fb592f78 with 24h future due_at returned SUPPRESSED_NOT_DUE",
+      "evidence": {}
+    },
+    {
+      "id": "N07",
+      "status": "PASS",
+      "expected": "Direct table writes blocked for onboarding_app; no token in app_settings; CREATE_CASE evidence free of business_name",
+      "observed": "Verified REVOKE on cases/case_evidence/notifications, 0 token rows in app_settings, and sanitized CREATE_CASE evidence",
+      "evidence": {}
+    },
+    {
+      "id": "N08",
+      "status": "PASS",
+      "expected": "DELIVERY_UNKNOWN reconciles to FAILED_PRE_SEND and permits retry sequence 2",
+      "observed": "Reconciled 4cfaa549-f51a-4a2f-9f22-fe7c72d7daf2 -> FAILED_PRE_SEND and retried invitation sequence 2 (SENT)",
       "evidence": {}
     },
     {
       "id": "A10",
       "status": "PASS",
       "expected": "Backup/restore roundtrip, docs, AI_LOG.md, and 4 extra negative tests verified",
-      "observed": "Backup & restore verified (local-case-a-a0c77bea preserved); AI_LOG.md, manifest, and N01-N04 verified",
+      "observed": "Backup & restore verified (local-case-a-fb592f78 preserved); AI_LOG.md, manifest, and N01-N04 verified",
       "evidence": {}
     },
     {

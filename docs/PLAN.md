@@ -12,10 +12,10 @@ All services run on a single isolated Docker bridge network (`onboarding_net`), 
 
 | Service | Role | Image / Pinning | Ports | Healthcheck |
 | :--- | :--- | :--- | :--- | :--- |
-| `postgres` | Single PostgreSQL instance hosting 3 isolated DBs (`n8n`, `listmonk`, `onboarding`) with least-privilege roles. | `postgres:16.6-alpine` (+ exact digest pinned on pull) | Internal `5432` only (no public port) | `pg_isready -U postgres` |
-| `listmonk` | Self-hosted transactional email sender exposing REST `/api/tx` to `onboarding_net`. | `listmonk/listmonk:v4.1.0` or `v6.x` verified tag (+ exact digest pinned on pull) | Internal `9000` (optional `127.0.0.1:${LISTMONK_LOCAL_PORT}:9000` only if local debug enabled, default internal) | HTTP check on `/api/health` |
-| `validator` | Stateless JSON Schema Draft 2020-12 (`ajv/dist/2020`) + Directed Binding validation microservice. **Not an orchestrator**—pure stateless HTTP validator. | Local build from `node:22.14.0-alpine` (+ digest) | Internal `3001` only | `wget -qO- http://127.0.0.1:3001/health` |
-| `n8n` | Sole workflow engine & authenticated staff operator surface (n8n Forms + authenticated operator API webhooks + reminder Cron). | `n8nio/n8n:1.82.3` (or verified stable pinned release + digest) | Published `${N8N_BIND_HOST:-127.0.0.1}:${N8N_PORT:-5678}:5678` | `wget -qO- http://127.0.0.1:5678/healthz` |
+| `postgres` | Single PostgreSQL instance hosting 3 isolated DBs (`n8n`, `listmonk`, `onboarding`) with least-privilege roles. | `postgres:16.8-alpine` (+ exact digest pinned on pull) | Internal `5432` only (no public port) | `pg_isready -U postgres` |
+| `listmonk` | Self-hosted transactional email sender exposing REST `/api/tx` to `onboarding_net`. | `listmonk/listmonk:v6.2.0` (+ exact digest pinned on pull) | Internal `9000` (default internal) | HTTP check on `/api/health` |
+| `validator` | Stateless JSON Schema Draft 2020-12 (`ajv/dist/2020`) + Directed Binding validation microservice. **Not an orchestrator**—pure stateless HTTP validator. | Local build from `node:22.15.0-alpine` (+ digest) | Internal `3001` only | `wget -qO- http://127.0.0.1:3001/health` |
+| `n8n` | Sole workflow engine & authenticated staff operator surface (n8n Forms + authenticated operator API webhooks + reminder Cron). | `n8nio/n8n:1.123.22` (patched LTS + digest) | Published `${N8N_BIND_HOST:-127.0.0.1}:${N8N_PORT:-5678}:5678` | `wget -qO- http://127.0.0.1:5678/healthz` |
 
 *(Note: Reverse proxy TLS termination is documented in `README.md` for production/company deployment in front of port `5678`; no extra proxy infrastructure is added.)*
 
@@ -162,10 +162,10 @@ All services run on a single isolated Docker bridge network (`onboarding_net`), 
 
 - **No `"latest"` tags anywhere** in `docker-compose.yml`, scripts, or `release-manifest.json`.
 - Target pinned tags (exact `repo/image@sha256:...` digests recorded when pulled in Docker):
-  - PostgreSQL: `postgres:16.6-alpine`
-  - n8n: `n8nio/n8n:1.82.3`
-  - Listmonk: `listmonk/listmonk:v4.1.0` *(or exact stable patched release verified on Docker Hub at pull time; SOW 038 v1.1 Section 4 requires Developer to select approved stable patched release and record exact image tag/digest)*
-  - Node (validator & tests): `node:22.14.0-alpine` (matching local `package-lock.json`)
+  - PostgreSQL: `postgres:16.8-alpine`
+  - n8n: `n8nio/n8n:1.123.22`
+  - Listmonk: `listmonk/listmonk:v6.2.0` *(exact stable patched release verified on Docker Hub)*
+  - Node (validator & tests): `node:22.15.0-alpine` (matching local `package-lock.json`)
 
 ---
 

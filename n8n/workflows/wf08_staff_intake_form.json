@@ -8,7 +8,10 @@
       "name": "Staff Intake Form",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.2,
-      "position": [220, 260],
+      "position": [
+        220,
+        260
+      ],
       "webhookId": "safi-wf01-intake-form",
       "parameters": {
         "authentication": "basicAuth",
@@ -16,12 +19,29 @@
         "formDescription": "Staff-only form to register a consenting prospective Customer.",
         "formFields": {
           "values": [
-            { "fieldLabel": "Business Name", "fieldType": "text", "requiredField": true },
-            { "fieldLabel": "Contact Reference (Email)", "fieldType": "email", "requiredField": true },
+            {
+              "fieldLabel": "Business Name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Contact Reference (Email)",
+              "fieldType": "email",
+              "requiredField": true
+            },
             {
               "fieldLabel": "Authorized Contact Consent",
               "fieldType": "dropdown",
-              "fieldOptions": { "values": [{ "option": "true" }, { "option": "false" }] },
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "true"
+                  },
+                  {
+                    "option": "false"
+                  }
+                ]
+              },
               "requiredField": true
             },
             {
@@ -30,8 +50,16 @@
               "placeholder": "safi-office-base,aws-account-setup,billing-budget-alerts",
               "requiredField": true
             },
-            { "fieldLabel": "Next Action", "fieldType": "text", "requiredField": true },
-            { "fieldLabel": "Staff Operator ID", "fieldType": "text", "requiredField": true }
+            {
+              "fieldLabel": "Next Action",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Staff Operator ID",
+              "fieldType": "text",
+              "requiredField": true
+            }
           ]
         },
         "responseMode": "lastNode",
@@ -51,9 +79,12 @@
       "name": "Map Form To Intake Payload",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [460, 260],
+      "position": [
+        460,
+        260
+      ],
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst body = $input.first().json;\nconst needs = String(body['Selected Needs (comma-separated)'] || '')\n  .split(',').map(s => s.trim()).filter(Boolean);\nconst consent = String(body['Authorized Contact Consent']).toLowerCase() === 'true';\n\nreturn [{\n  json: {\n    case_id: `local-case-${crypto.randomUUID()}`,\n    idempotency_key: `form-${crypto.createHash('sha256').update(String(body['Contact Reference (Email)'] || '') + '|' + String(body['Business Name'] || '')).digest('hex').slice(0, 24)}`,\n    template_id: 'local:template:customer-onboarding',\n    template_version: '1.1.0',\n    contact_reference: String(body['Contact Reference (Email)'] || '').trim(),\n    business_name: String(body['Business Name'] || '').trim(),\n    authorized_contact_flag: consent,\n    selected_needs: needs,\n    next_action: String(body['Next Action'] || 'Send staff-approved onboarding invitation').trim(),\n    pending_step: 'invitation',\n    created_by: String(body['Staff Operator ID'] || 'staff-form-operator').trim()\n  }\n}];"
+        "jsCode": "const crypto = require('crypto');\nconst body = $input.first().json;\nconst needs = String(body['Selected Needs (comma-separated)'] || '')\n  .split(',').map(s => s.trim()).filter(Boolean);\nconst consent = String(body['Authorized Contact Consent']).toLowerCase() === 'true';\n\nreturn [{\n  json: {\n    case_id: `local-case-${crypto.randomUUID()}`,\n    idempotency_key: `form-${crypto.randomUUID()}`,\n    template_id: 'local:template:customer-onboarding',\n    template_version: '1.1.0',\n    contact_reference: String(body['Contact Reference (Email)'] || '').trim(),\n    business_name: String(body['Business Name'] || '').trim(),\n    authorized_contact_flag: consent,\n    selected_needs: needs,\n    next_action: String(body['Next Action'] || 'Send staff-approved onboarding invitation').trim(),\n    pending_step: 'invitation',\n    created_by: String(body['Staff Operator ID'] || 'staff-form-operator').trim()\n  }\n}];"
       }
     },
     {
@@ -61,7 +92,10 @@
       "name": "Submit To WF01 Intake",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [700, 260],
+      "position": [
+        700,
+        260
+      ],
       "onError": "continueRegularOutput",
       "parameters": {
         "method": "POST",
@@ -73,7 +107,12 @@
         "jsonBody": "={{ $json }}",
         "options": {
           "timeout": 10000,
-          "response": { "response": { "fullResponse": true, "neverError": true } }
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         }
       },
       "credentials": {
@@ -88,7 +127,10 @@
       "name": "Format Form Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [940, 260],
+      "position": [
+        940,
+        260
+      ],
       "parameters": {
         "jsCode": "const resp = $input.first().json;\nconst body = resp.body || resp;\nreturn [{ json: { httpStatus: resp.statusCode || 200, ...body } }];"
       }
@@ -98,7 +140,10 @@
       "name": "Show Submission Confirmation",
       "type": "n8n-nodes-base.form",
       "typeVersion": 1,
-      "position": [1180, 260],
+      "position": [
+        1180,
+        260
+      ],
       "parameters": {
         "operation": "completion",
         "completionTitle": "={{ ($json.status === 'CREATED') ? 'Onboarding Case Created' : ('Intake Result: ' + ($json.status || 'SUBMITTED')) }}",
@@ -108,10 +153,50 @@
     }
   ],
   "connections": {
-    "Staff Intake Form": { "main": [[{ "node": "Map Form To Intake Payload", "type": "main", "index": 0 }]] },
-    "Map Form To Intake Payload": { "main": [[{ "node": "Submit To WF01 Intake", "type": "main", "index": 0 }]] },
-    "Submit To WF01 Intake": { "main": [[{ "node": "Format Form Response", "type": "main", "index": 0 }]] },
-    "Format Form Response": { "main": [[{ "node": "Show Submission Confirmation", "type": "main", "index": 0 }]] }
+    "Staff Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Map Form To Intake Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Form To Intake Payload": {
+      "main": [
+        [
+          {
+            "node": "Submit To WF01 Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit To WF01 Intake": {
+      "main": [
+        [
+          {
+            "node": "Format Form Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Form Response": {
+      "main": [
+        [
+          {
+            "node": "Show Submission Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "settings": {
     "executionOrder": "v1",

@@ -94,7 +94,7 @@
       "typeVersion": 2,
       "position": [420, 400],
       "parameters": {
-        "jsCode": "const raw = $input.first().json.body ?? $input.first().json;\nconst receiptNotifId = raw.receipt_notification_id || null;\nconst receiptRef = raw.receipt_evidence_ref || null;\nconst schemaPayload = { ...raw };\ndelete schemaPayload.receipt_notification_id;\ndelete schemaPayload.receipt_evidence_ref;\nreturn [{ json: { schemaPayload, receiptNotifId, receiptRef } }];"
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json;\nconst receiptNotifId = raw.receipt_notification_id || null;\nconst receiptRef = raw.receipt_evidence_ref || null;\nconst schemaPayload = { ...raw };\nreturn [{ json: { schemaPayload, receiptNotifId, receiptRef } }];"
       }
     },
     {
@@ -156,9 +156,9 @@
       "position": [1100, 340],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH rcpt AS (UPDATE notifications SET delivery_state = 'DELIVERED_VERIFIED', evidence_reference = $14, updated_at = now() WHERE $13::uuid IS NOT NULL AND notification_id = $13::uuid AND case_id = $1 RETURNING notification_id) SELECT * FROM onboarding_update_case($1, $2, $3, $4, $5, $6, $7::timestamptz, $8, $9::jsonb, $10, $11::uuid, $12);",
+        "query": "SELECT * FROM onboarding_update_case($1, $2, $3, $4, $5, $6, $7::timestamptz, $8, $9::jsonb, $10, $11::uuid, $12, $13, $14::uuid, $15, false);",
         "options": {
-          "queryReplacement": "={{ [\n  $('Extract Update Payload').first().json.schemaPayload.case_id,\n  $('Extract Update Payload').first().json.schemaPayload.expected_revision,\n  $('Extract Update Payload').first().json.schemaPayload.actor,\n  $('Extract Update Payload').first().json.schemaPayload.target_state || null,\n  $('Extract Update Payload').first().json.schemaPayload.next_action || null,\n  $('Extract Update Payload').first().json.schemaPayload.pending_step || null,\n  $('Extract Update Payload').first().json.schemaPayload.due_at || null,\n  $('Extract Update Payload').first().json.schemaPayload.opt_out_flag ?? null,\n  $('Extract Update Payload').first().json.schemaPayload.checklist_patch ? JSON.stringify($('Extract Update Payload').first().json.schemaPayload.checklist_patch) : null,\n  Boolean($('Extract Update Payload').first().json.schemaPayload.is_correction),\n  $('Extract Update Payload').first().json.schemaPayload.earlier_record_id || null,\n  $('Extract Update Payload').first().json.schemaPayload.reason || null,\n  $('Extract Update Payload').first().json.receiptNotifId,\n  $('Extract Update Payload').first().json.receiptRef\n] }}"
+          "queryReplacement": "={{ [\n  $('Extract Update Payload').first().json.schemaPayload.case_id,\n  $('Extract Update Payload').first().json.schemaPayload.expected_revision,\n  $('Extract Update Payload').first().json.schemaPayload.actor,\n  $('Extract Update Payload').first().json.schemaPayload.target_state || null,\n  $('Extract Update Payload').first().json.schemaPayload.next_action || null,\n  $('Extract Update Payload').first().json.schemaPayload.pending_step || null,\n  $('Extract Update Payload').first().json.schemaPayload.due_at || null,\n  $('Extract Update Payload').first().json.schemaPayload.opt_out_flag ?? null,\n  $('Extract Update Payload').first().json.schemaPayload.checklist_patch ? JSON.stringify($('Extract Update Payload').first().json.schemaPayload.checklist_patch) : null,\n  Boolean($('Extract Update Payload').first().json.schemaPayload.is_correction),\n  $('Extract Update Payload').first().json.schemaPayload.earlier_record_id || null,\n  $('Extract Update Payload').first().json.schemaPayload.reason || null,\n  $('Extract Update Payload').first().json.schemaPayload.idempotency_key || null,\n  $('Extract Update Payload').first().json.receiptNotifId,\n  $('Extract Update Payload').first().json.receiptRef\n] }}"
         }
       },
       "credentials": {

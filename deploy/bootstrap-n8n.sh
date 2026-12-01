@@ -25,7 +25,21 @@ if [[ -z "${TX_TOKEN}" && -n "${LISTMONK_TOKEN_OUT:-}" && -f "${LISTMONK_TOKEN_O
   TX_TOKEN="$(cat "${LISTMONK_TOKEN_OUT}")"
 fi
 if [[ -z "${TX_TOKEN}" ]]; then
-  TX_TOKEN="$(dc exec -T postgres psql -qtA -U "${POSTGRES_ADMIN_USER}" -d "${ONBOARDING_DB}" -c "SELECT value FROM app_settings WHERE key = 'listmonk_tx_api_token' LIMIT 1;" 2>/dev/null | tr -d '[:space:]' || true)"
+  # Preserve existing decrypted credential token if bootstrap-n8n.sh is re-run standalone
+  EXISTING_CRED="$(dc exec -T n8n n8n export:credentials --id=safi-listmonk-tx-api --decrypted 2>/dev/null || true)"
+  TX_TOKEN="$(python3 - "${EXISTING_CRED}" "${LISTMONK_TX_API_USER}" <<'PY'
+import json, sys
+raw, lm_user = sys.argv[1:3]
+try:
+    arr = json.loads(raw[raw.find('['):])
+    val = arr[0]['data']['value']
+    prefix = f"token {lm_user}:"
+    if val.startswith(prefix) and len(val) > len(prefix):
+        print(val[len(prefix):], end="")
+except Exception:
+    pass
+PY
+)"
 fi
 
 AI_KEY_VAL="${AI_API_KEY:-UNCONFIGURED}"
@@ -143,9 +157,23 @@ PY
 dc exec -T n8n sh -c 'cat > /tmp/safi_creds.json' < "${TMP_CREDS}"
 dc exec -T n8n sh -c 'n8n import:credentials --input=/tmp/safi_creds.json && rm -f /tmp/safi_creds.json'
 
-# 3. Import workflows if present and activate them
+# 3. Import workflows if present and activate them (injecting REMINDER_CRON into wf05 cleanly)
 if compgen -G "${REPO_ROOT}/n8n/workflows/*.json" >/dev/null; then
-  dc exec -T n8n n8n import:workflow --separate --input=/opt/safi/workflows
+  dc exec -T -e REMINDER_CRON_VAL="${REMINDER_CRON:-*/1 * * * *}" n8n sh -c '
+    rm -rf /tmp/safi_wf_import && mkdir -p /tmp/safi_wf_import &&
+    cp /opt/safi/workflows/*.json /tmp/safi_wf_import/ &&
+    node -e "
+      const fs = require(\"fs\");
+      const p = \"/tmp/safi_wf_import/wf05_reminder_scheduler.json\";
+      const wf = JSON.parse(fs.readFileSync(p, \"utf8\"));
+      const cron = (process.env.REMINDER_CRON_VAL || \"*/1 * * * *\").trim();
+      const sched = wf.nodes.find(n => n.id === \"wf05-cron\");
+      if (sched) sched.parameters = { rule: { interval: [{ field: \"cronExpression\", expression: cron }] } };
+      fs.writeFileSync(p, JSON.stringify(wf, null, 2));
+    " &&
+    n8n import:workflow --separate --input=/tmp/safi_wf_import &&
+    rm -rf /tmp/safi_wf_import
+  '
   for wf in "${REPO_ROOT}"/n8n/workflows/*.json; do
     wf_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "${wf}")"
     dc exec -T n8n n8n update:workflow --id="${wf_id}" --active=true >/dev/null || true

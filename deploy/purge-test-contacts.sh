@@ -46,4 +46,15 @@ docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T postgres \
 DELETE FROM subscribers WHERE ${WHERE_CLAUSE};
 SQL
 
+BACKUP_DIR_PATH="${BACKUP_DIR:-${REPO_ROOT}/backups}"
+if [[ -d "${BACKUP_DIR_PATH}" ]]; then
+  if [[ "${MODE}" == "--all-after-acceptance" ]]; then
+    find "${BACKUP_DIR_PATH}" -maxdepth 1 -type f -name '*.sql.gz' -delete
+    echo "[purge] Removed all backup archives from ${BACKUP_DIR_PATH}."
+  else
+    find "${BACKUP_DIR_PATH}" -maxdepth 1 -type f -name '*.sql.gz' -mtime +"${RETENTION_DAYS}" -delete
+    echo "[purge] Pruned backup archives older than ${RETENTION_DAYS} days from ${BACKUP_DIR_PATH}."
+  fi
+fi
+
 echo "[purge] Contact purge completed cleanly (append-only case_evidence preserved without PII)."

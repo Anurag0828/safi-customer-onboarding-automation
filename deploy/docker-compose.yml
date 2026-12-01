@@ -2,7 +2,7 @@ name: safi-onboarding
 
 services:
   postgres:
-    image: postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+    image: postgres:16.8-alpine@sha256:3b057e1c2c6dfee60a30950096f3fab33be141dbb0fdd7af3d477083de94166c
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER}
@@ -64,7 +64,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/validator/Dockerfile
-    image: safi-onboarding-validator:1.1.0
+    image: safi-onboarding-validator:1.2.0
     restart: unless-stopped
     environment:
       VALIDATOR_PORT: 3001
@@ -78,7 +78,7 @@ services:
       start_period: 5s
 
   n8n:
-    image: n8nio/n8n:1.82.3@sha256:311aa42efcf79d204475fed75b98a8b82a231901729fc38b4fce51f3159031e8
+    image: n8nio/n8n:1.123.22@sha256:9087bbb931663d482796f2b950245ee198580bbdc35e1d89bed370d33c61b5ea
     restart: unless-stopped
     depends_on:
       postgres:

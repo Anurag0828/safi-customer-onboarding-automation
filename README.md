@@ -8,10 +8,10 @@ A portable, self-hosted, staff-operated onboarding product built on **Docker Com
 
 ## Architecture Overview
 
-- **`postgres`** (`postgres:16.6-alpine`): Single PostgreSQL instance with separate databases and least-privilege roles (`onboarding` / `onboarding_app`, `n8n` / `n8n_role`, `listmonk` / `listmonk_role`). Internal network only.
+- **`postgres`** (`postgres:16.8-alpine`): Single PostgreSQL instance with separate databases and least-privilege roles (`onboarding` / `onboarding_app`, `n8n` / `n8n_role`, `listmonk` / `listmonk_role`). Stored-procedure-only write access for `onboarding_app`. Internal network only.
 - **`listmonk`** (`listmonk/listmonk:v6.2.0`): Self-hosted transactional email sender (`/api/tx`) configured with fixed templates and real SMTP. Internal network only (no public port).
-- **`validator`** (Node 22.14 + Ajv Draft 2020-12): Stateless internal schema & directed-binding validation service. **Not a second orchestrator.**
-- **`n8n`** (`n8nio/n8n:1.82.3`): Sole workflow orchestrator and authenticated staff operator surface (native n8n Forms + authenticated API webhooks + reminder scheduler).
+- **`validator`** (Node 22.15 + Ajv Draft 2020-12): Stateless internal schema & directed-binding validation service. **Not a second orchestrator.**
+- **`n8n`** (`n8nio/n8n:1.123.22`): Sole workflow engine and authenticated staff operator surface (native n8n Form Trigger + authenticated API webhooks + reminder scheduler).
 
 ---
 
@@ -72,7 +72,7 @@ Stop containers while preserving named persistent volumes (`postgres_data`, `lis
 
 ---
 
-## 4. Run Automated Tests (`A01–A10` + `N01–N04`)
+## 4. Run Automated Tests (`A01–A10` + `N01–N08`)
 
 Run the full live & negative test suite against the running stack with one command:
 
@@ -81,8 +81,24 @@ Run the full live & negative test suite against the running stack with one comma
 ```
 
 - Uses real PostgreSQL, real n8n workflows, real Listmonk `/api/tx`, real SMTP (if configured), and real AI API calls (`AI_API_KEY`).
-- Any test whose external secret (`AI_API_KEY` or real SMTP mailbox verification) is absent is recorded honestly as `BLOCKED`—never mocked.
-- Redacted results are written to `evidence/`.
+- Any test whose external secret (`AI_API_KEY` or real SMTP configuration) is absent is recorded honestly as `BLOCKED`—never mocked.
+- Outbound email tests (`A03`, `A07`) record `PENDING_MAILBOX_CONFIRMATION` after Listmonk SMTP dispatch returns HTTP 200 rather than claiming delivery from API success alone; confirm delivery manually in the test mailbox and record receipt explicitly per SOW Section 5.3.
+- Redacted results and logs are written to `evidence/test-report.json`, `evidence/TEST_SUMMARY.md`, and `evidence/redacted-logs.txt`.
+
+---
+
+## Operator Usage Guide
+
+> **Self-Contained Compose Stack:** The `wf01`–`wf08` n8n workflows depend on internal Compose hostnames (`postgres`, `listmonk`, `validator`), container environment variables, and provisioned n8n credential IDs. Testers should run this Compose stack with their own `.env` (SMTP credentials, `ALLOWED_TEST_RECIPIENTS`, and `AI_API_KEY`) rather than importing individual workflow JSON files into an unprovisioned external n8n instance.
+
+1. **Staff Intake Form (`wf08`):** `http://127.0.0.1:${N8N_PORT:-5678}/form/safi-staff-intake-form` (HTTP Basic Auth: `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`), or `POST /webhook/safi/cases/intake` (`Authorization: Bearer ${STAFF_API_TOKEN}`).
+2. **Send Initial Invitation (`wf02`):** `POST /webhook/safi/cases/invite` with `{"case_id":"<uuid>","expected_revision":1,"actor":"<staff-id>"}` (sets `NEW -> INVITED` only on Listmonk HTTP 2xx).
+3. **Check Status (`wf03`):** `GET /webhook/safi/cases/status?case_id=<uuid>` (supports `case_id` or `email` + `business_name`).
+4. **Update Checklist / State / Mailbox Receipt (`wf03`):** `POST /webhook/safi/cases/update` with `expected_revision`, `idempotency_key`, optional `checklist_patch`, `receipt_notification_id` + `receipt_evidence_ref`, or `opt_out_flag`.
+5. **AI Next-Step Guidance (`wf04`):** `POST /webhook/safi/cases/ai-guidance` (read-only guidance stored in `case_evidence`; never auto-advances `cases.state`).
+6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default); skips cases whose `due_at` is in the future, within cooldown, opted out, or at `REMINDER_MAX_COUNT` (`3`).
+7. **Reconcile Notification (`wf02`):** `POST /webhook/safi/notifications/reconcile` with `{"case_id":"<id>","notification_id":"<uuid>","resolution":"DELIVERED_VERIFIED|FAILED_PRE_SEND","actor":"<staff-id>","reason":"<note>","evidence_ref":"<mailbox-msg-id>"}` (clears `DELIVERY_UNKNOWN` or records verified delivery after mailbox inspection).
+8. **Pause / Resume / Cancel (`wf06`) & Handoff Package (`wf07`):** `POST /webhook/safi/cases/control` and `POST /webhook/safi/cases/handoff` (requires all 4 acknowledgements with non-empty `evidence_ref` + non-empty `next_technical_action.summary`).
 
 ---
 

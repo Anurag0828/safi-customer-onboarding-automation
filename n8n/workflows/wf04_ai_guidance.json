@@ -192,7 +192,7 @@
       "position": [2280, 40],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($1, 'AI_GUIDANCE', $2, $3, 'SUCCESS', $4::jsonb) RETURNING record_id;",
+        "query": "SELECT record_id FROM onboarding_append_evidence($1, 'AI_GUIDANCE', $2, $3, 'SUCCESS', $4::jsonb);",
         "options": {
           "queryReplacement": "={{ [ $('Build Non-Sensitive Prompt').first().json.case_id, $('Build Non-Sensitive Prompt').first().json.actor, $('Build Non-Sensitive Prompt').first().json.revision, JSON.stringify({ model: $env.AI_MODEL, proposal: $('Extract AI JSON Safely').first().json.parsed, state_changed: false }) ] }}"
         }
@@ -224,7 +224,7 @@
       "position": [2280, 280],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($1, 'AI_GUIDANCE', $2, $3, 'FAILED_SAFE', $4::jsonb) RETURNING record_id;",
+        "query": "SELECT record_id FROM onboarding_append_evidence($1, 'AI_GUIDANCE', $2, $3, 'FAILED_SAFE', $4::jsonb);",
         "options": {
           "queryReplacement": "={{ [ $('Build Non-Sensitive Prompt').first().json.case_id, $('Build Non-Sensitive Prompt').first().json.actor, $('Build Non-Sensitive Prompt').first().json.revision, JSON.stringify({ model: $env.AI_MODEL, reason: $('Extract AI JSON Safely').first().json.reason || 'AI schema validation failed', state_changed: false }) ] }}"
         }
