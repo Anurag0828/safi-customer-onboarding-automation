@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>SAFI Technical Handoff Ready</title></head>
 <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
   <h2>Onboarding Readiness Recorded</h2>
-  <p>Hello {{ .Subscriber.Name }},</p>
+  <p>Hello {{ .Tx.Data.business_name }},</p>
   <p>SAFI staff has verified your onboarding checklist acknowledgements for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>) and recorded the case as <strong>READY_FOR_TECHNICAL_HANDOFF</strong>.</p>
   <p><strong>Next Technical Action:</strong> {{ .Tx.Data.next_action }}</p>
   <p>Your SAFI technical team will coordinate the next stage with you directly.</p>

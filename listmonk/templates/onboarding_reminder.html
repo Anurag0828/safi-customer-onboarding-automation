@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>SAFI Onboarding Reminder</title></head>
 <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
   <h2>Onboarding Follow-Up Reminder ({{ .Tx.Data.reminder_sequence }} of {{ .Tx.Data.reminder_max }})</h2>
-  <p>Hello {{ .Subscriber.Name }},</p>
+  <p>Hello {{ .Tx.Data.business_name }},</p>
   <p>This is a scheduled reminder regarding your SAFI onboarding case for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>).</p>
   <p><strong>Pending Action:</strong> {{ .Tx.Data.next_action }}</p>
   <p>Please reply to your SAFI staff coordinator when ready to proceed, or reply to opt out if you wish to stop reminders.</p>

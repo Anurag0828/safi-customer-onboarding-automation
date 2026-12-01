@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><title>SAFI Onboarding Invitation</title></head>
 <body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
   <h2>Welcome to SAFI Customer Onboarding</h2>
-  <p>Hello {{ .Subscriber.Name }},</p>
+  <p>Hello {{ .Tx.Data.business_name }},</p>
   <p>A SAFI onboarding case has been opened for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>).</p>
   <p><strong>Current Step:</strong> {{ .Tx.Data.next_action }}</p>
   <p>To continue your onboarding, please review and reply to your SAFI onboarding representative confirming:</p>

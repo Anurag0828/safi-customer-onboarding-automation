@@ -115,7 +115,10 @@
           <div class="card">
             <div class="card-head">
               <h3>Email Dispatch &amp; Mailbox Confirmation (WF02 / WF05)</h3>
-              <span class="muted small">API <code>SENT</code> requires human mailbox confirmation (<code>SOW 5.3</code>)</span>
+              <div class="inline-actions" style="align-items:center;">
+                <span id="detail-reminder-status" class="badge neutral">Auto-Reminders: -</span>
+                <span class="muted small">API <code>SENT</code> requires human mailbox confirmation (<code>SOW 5.3</code>)</span>
+              </div>
             </div>
             <div id="notifications-list" class="notif-list"></div>
           </div>
@@ -132,6 +135,7 @@
             <div class="state-advance-row">
               <label>Target State
                 <select id="update-target-state">
+                  <option value="__AUTO__">Auto (Move waiting case → IN_PROGRESS)</option>
                   <option value="">Keep Current State</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
                   <option value="AWAITING_CUSTOMER">AWAITING_CUSTOMER</option>
@@ -245,9 +249,16 @@
 
         <div class="card guard-card">
           <h3>6. Premature Handoff Refused (<code>409 HANDOFF_GATES_INCOMPLETE</code>)</h3>
-          <p class="muted small">Invokes <code>WF07</code> handoff on the selected case (or a fresh incomplete case).</p>
+          <p class="muted small">Invokes <code>WF07</code> on an incomplete <code>IN_PROGRESS</code>/<code>AWAITING_SAFI</code> case to prove incomplete checklist refusal.</p>
           <button class="btn secondary" data-guard="handoff">Test Premature Handoff</button>
           <pre class="guard-out" id="guard-out-handoff">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>7. Duplicate Intake Idempotency Rejected (<code>409</code>)</h3>
+          <p class="muted small">Submits the exact same <code>idempotency_key</code> twice to <code>WF01</code> and proves duplicate creation is blocked.</p>
+          <button class="btn secondary" data-guard="duplicate">Test Duplicate Intake</button>
+          <pre class="guard-out" id="guard-out-duplicate">Click to test...</pre>
         </div>
       </div>
     </main>
@@ -349,6 +360,34 @@
         <div class="modal-actions">
           <button type="button" id="cancel-reconcile-btn" class="btn ghost">Cancel</button>
           <button type="submit" class="btn primary">Save Reconciliation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APPEND-ONLY CORRECTION MODAL -->
+  <div id="correction-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Append Correction Evidence (A06)</h3>
+        <button id="close-correction-btn" class="btn ghost small">✕</button>
+      </div>
+      <form id="correction-form">
+        <label class="field">
+          <span>Referenced Earlier Record ID (<code>earlier_record_id</code>)</span>
+          <input type="text" id="corr-earlier-id" readonly />
+        </label>
+        <label class="field">
+          <span>Correction Reason (required)</span>
+          <input type="text" id="corr-reason" required placeholder="e.g. Updated step notes after reviewing customer email" />
+        </label>
+        <label class="field">
+          <span>Updated Next Action Label (optional, keep non-sensitive)</span>
+          <input type="text" id="corr-next-action" maxlength="200" placeholder="Leave blank to keep existing next_action" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="cancel-correction-btn" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">Append Correction Row</button>
         </div>
       </form>
     </div>

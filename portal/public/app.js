@@ -175,16 +175,32 @@ function renderCaseDetail() {
 
   // Control buttons
   const terminal = c.state === 'CANCELLED' || c.state === 'READY_FOR_TECHNICAL_HANDOFF';
+  const locked = terminal || c.state === 'SUSPENDED';
   document.getElementById('btn-send-invite').disabled = c.state !== 'NEW';
   document.getElementById('btn-run-reminder').disabled = terminal;
   document.getElementById('btn-suspend-resume').textContent = c.state === 'SUSPENDED' ? 'Resume Case (WF06)' : 'Suspend Case (WF06)';
   document.getElementById('btn-suspend-resume').disabled = terminal;
   document.getElementById('btn-cancel-case').disabled = terminal;
-  document.getElementById('btn-approve-handoff').disabled = terminal;
+  document.getElementById('btn-approve-handoff').disabled = locked;
+  document.getElementById('btn-save-checklist').disabled = locked;
+  document.getElementById('btn-toggle-optout').disabled = terminal;
+  document.getElementById('btn-wf04-proposal').disabled = locked;
+
+  const remPill = document.getElementById('detail-reminder-status');
+  if (['INVITED', 'AWAITING_CUSTOMER'].includes(c.state) && !c.opt_out_flag) {
+    remPill.textContent = 'Auto-Reminders: ACTIVE';
+    remPill.className = 'badge INVITED';
+  } else {
+    remPill.textContent = `Auto-Reminders: STOPPED (${c.opt_out_flag ? 'opt-out' : c.state})`;
+    remPill.className = 'badge neutral';
+  }
 
   document.getElementById('update-pending-step').value = c.pending_step || 'aws_readiness';
   document.getElementById('update-next-action').value = c.next_action || '';
-  document.getElementById('update-target-state').value = '';
+  document.getElementById('update-target-state').value = '__AUTO__';
+  document.getElementById('update-pending-step').disabled = locked;
+  document.getElementById('update-next-action').disabled = locked;
+  document.getElementById('update-target-state').disabled = locked;
 
   // Notifications list
   const notifs = c.notifications || [];
@@ -228,11 +244,11 @@ function renderCaseDetail() {
       <div class="chk-row" data-key="${esc(key)}">
         <div class="chk-flags">
           <strong>${esc(meta.label)}</strong>
-          <label><input type="checkbox" class="chk-bool" ${boolVal ? 'checked' : ''} /> ${esc(meta.boolKey === 'defined' ? 'Defined' : 'Customer Acknowledged')}</label>
-          <label><input type="checkbox" class="chk-ver" ${verVal ? 'checked' : ''} /> Staff Verified</label>
+          <label><input type="checkbox" class="chk-bool" ${boolVal ? 'checked' : ''} ${locked ? 'disabled' : ''} /> ${esc(meta.boolKey === 'defined' ? 'Defined' : 'Customer Acknowledged')}</label>
+          <label><input type="checkbox" class="chk-ver" ${verVal ? 'checked' : ''} ${locked ? 'disabled' : ''} /> Staff Verified</label>
         </div>
         <div class="chk-ref">
-          <input type="text" class="chk-ref-input" placeholder="${esc(meta.refKey)} (required before handoff)" value="${esc(refVal)}" />
+          <input type="text" class="chk-ref-input" placeholder="${esc(meta.refKey)} (required before handoff)" value="${esc(refVal)}" ${locked ? 'disabled' : ''} />
         </div>
       </div>`;
     })
@@ -240,16 +256,48 @@ function renderCaseDetail() {
 
   // Evidence list
   const evList = [...(c.evidence || [])].reverse();
-  document.getElementById('evidence-list').innerHTML = evList
+  const evWrap = document.getElementById('evidence-list');
+  evWrap.innerHTML = evList
     .map(
       (ev) => `
     <div class="ev-row ${esc(ev.result)}">
-      <strong>${esc(ev.operation)}</strong> · <span class="badge ${esc(ev.result)}">${esc(ev.result)}</span>
-      · rev ${esc(ev.revision)} · by <code>${esc(ev.actor)}</code>
-      <div class="muted small">${esc(ev.created_at)} · record <code>${esc(ev.record_id)}</code></div>
+      <div>
+        <strong>${esc(ev.operation)}</strong> · <span class="badge ${esc(ev.result)}">${esc(ev.result)}</span>
+        · rev ${esc(ev.revision)} · by <code>${esc(ev.actor)}</code>
+        <div class="muted small">${esc(ev.created_at)} · record <code>${esc(ev.record_id)}</code>${ev.earlier_record_id ? ` · corrects <code>${esc(ev.earlier_record_id)}</code>` : ''}</div>
+      </div>
+      ${!locked ? `<button class="btn ghost xs corr-open-btn" data-rec="${esc(ev.record_id)}">Record Correction</button>` : ''}
     </div>`
     )
     .join('');
+  evWrap.querySelectorAll('.corr-open-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.getElementById('corr-earlier-id').value = btn.dataset.rec;
+      document.getElementById('corr-reason').value = '';
+      document.getElementById('corr-next-action').value = '';
+      document.getElementById('correction-modal').classList.remove('hidden');
+    });
+  });
+}
+
+function allChecklistReady(c) {
+  if (!c || !c.checklist) return false;
+  const gates = ['owner_funded_aws', 'billing_budget', 'delegated_iam', 'service_needs'];
+  const gatesOk = gates.every((k) => {
+    const v = c.checklist[k] || {};
+    return Boolean(v.acknowledged) && Boolean(v.verified_by_staff) && Boolean(String(v.evidence_ref || '').trim());
+  });
+  const nta = c.checklist.next_technical_action || {};
+  return gatesOk && Boolean(nta.defined) && Boolean(nta.verified_by_staff) && Boolean(String(nta.summary || '').trim());
+}
+
+function disablePreviousChatActions(activeBtn = null, doneLabel = null) {
+  document.querySelectorAll('#chat-messages .msg-action-btn').forEach((b) => {
+    b.disabled = true;
+    if (activeBtn && b === activeBtn && doneLabel) {
+      b.textContent = doneLabel;
+    }
+  });
 }
 
 function appendChatMessage(role, text, meta = '', actionBtn = null) {
@@ -270,7 +318,7 @@ function appendChatMessage(role, text, meta = '', actionBtn = null) {
     const b = document.createElement('button');
     b.className = 'btn primary small msg-action-btn';
     b.textContent = actionBtn.label;
-    b.addEventListener('click', actionBtn.onClick);
+    b.addEventListener('click', () => actionBtn.onClick(b));
     msgDiv.appendChild(b);
   }
   wrap.appendChild(msgDiv);
@@ -292,7 +340,7 @@ async function runWf04Proposal() {
   const meta = `WF04 Schema-Validated · state_changed: ${r.json.state_changed} · verified revision stayed ${r.json.verified_case_revision}`;
   appendChatMessage('assistant', msg, meta, {
     label: `Confirm & Set next_action = "${g.proposed_next_step}"`,
-    onClick: async () => {
+    onClick: async (btn) => {
       if (!state.selectedCase) return;
       const upd = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
         method: 'POST',
@@ -302,6 +350,7 @@ async function runWf04Proposal() {
         })
       });
       if (!upd.ok) return toast(upd.json.status || 'Update failed', true);
+      disablePreviousChatActions(btn, `✓ Applied "${g.proposed_next_step}"`);
       toast(`Confirmed AI suggestion (rev ${upd.json.revision})`);
       await selectCase(state.selectedCaseId);
     }
@@ -329,27 +378,91 @@ async function sendChatPrompt(text) {
   const label = r.json.recommended_action_label;
   let btnCfg = null;
   if (type === 'SEND_INVITE' && state.selectedCase?.state === 'NEW') {
-    btnCfg = { label: label || 'Send Invitation (WF02)', onClick: () => document.getElementById('btn-send-invite').click() };
+    btnCfg = {
+      label: label || 'Send Invitation (WF02)',
+      onClick: async (btn) => {
+        document.getElementById('btn-send-invite').click();
+        disablePreviousChatActions(btn, '✓ Invitation Triggered');
+      }
+    };
   } else if (type === 'WF04_GUIDANCE' && state.selectedCase) {
-    btnCfg = { label: label || 'Run WF04 Proposal', onClick: () => runWf04Proposal() };
+    btnCfg = {
+      label: label || 'Run WF04 Proposal',
+      onClick: async (btn) => {
+        disablePreviousChatActions(btn, '✓ Proposal Requested');
+        await runWf04Proposal();
+      }
+    };
   } else if ((type === 'ADVANCE_AWAITING_SAFI' || type === 'MARK_IN_PROGRESS') && state.selectedCase) {
     const target = type === 'ADVANCE_AWAITING_SAFI' ? 'AWAITING_SAFI' : 'IN_PROGRESS';
     btnCfg = {
       label: label || `Advance State to ${target}`,
-      onClick: async () => {
+      onClick: async (btn) => {
         const upd = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
           method: 'POST',
           body: JSON.stringify({ expected_revision: state.selectedCase.revision, target_state: target })
         });
         if (!upd.ok) return toast(upd.json.status || 'State advance failed', true);
+        disablePreviousChatActions(btn, `✓ Moved to ${upd.json.state}`);
         toast(`Advanced to ${upd.json.state} (rev ${upd.json.revision})`);
         await selectCase(state.selectedCaseId);
+        const ready = allChecklistReady(state.selectedCase);
+        appendChatMessage(
+          'assistant',
+          ready
+            ? `Case moved to ${upd.json.state} (rev ${upd.json.revision}). All 5 checklist gates are verified—ready to approve technical handoff.`
+            : `Case moved to ${upd.json.state} (rev ${upd.json.revision}). Complete and verify any remaining checklist gates before handoff.`,
+          `Live update confirmed · state: ${upd.json.state} · rev: ${upd.json.revision}`,
+          ready
+            ? {
+                label: 'Approve Technical Handoff (WF07)',
+                onClick: async (hBtn) => {
+                  const hRes = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/handoff`, {
+                    method: 'POST',
+                    body: JSON.stringify({ expected_revision: state.selectedCase.revision })
+                  });
+                  if (!hRes.ok) return toast(hRes.json.status || 'Handoff failed', true);
+                  disablePreviousChatActions(hBtn, '✓ Technical Handoff Approved');
+                  toast(`Approved ${hRes.json.state} (rev ${hRes.json.revision})`);
+                  await selectCase(state.selectedCaseId);
+                  appendChatMessage(
+                    'assistant',
+                    'Technical handoff approved (READY_FOR_TECHNICAL_HANDOFF). Reminders are stopped and the SAFI technical team coordinates the next stage.',
+                    `Live update confirmed · rev ${hRes.json.revision}`
+                  );
+                }
+              }
+            : null
+        );
       }
     };
   } else if (type === 'APPROVE_HANDOFF' && state.selectedCase) {
-    btnCfg = { label: label || 'Approve Technical Handoff (WF07)', onClick: () => document.getElementById('btn-approve-handoff').click() };
+    btnCfg = {
+      label: label || 'Approve Technical Handoff (WF07)',
+      onClick: async (btn) => {
+        const hRes = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/handoff`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: state.selectedCase.revision })
+        });
+        if (!hRes.ok) return toast(`${hRes.json.status || hRes.status}: complete all checklist gates & state first`, true);
+        disablePreviousChatActions(btn, '✓ Technical Handoff Approved');
+        toast(`Approved ${hRes.json.state} (rev ${hRes.json.revision})`);
+        await selectCase(state.selectedCaseId);
+        appendChatMessage(
+          'assistant',
+          'Technical handoff approved (READY_FOR_TECHNICAL_HANDOFF). Reminders are stopped and the SAFI technical team coordinates the next stage.',
+          `Live update confirmed · rev ${hRes.json.revision}`
+        );
+      }
+    };
   } else if (type === 'RUN_REMINDER' && state.selectedCase) {
-    btnCfg = { label: label || 'Run Reminder Check (WF05)', onClick: () => document.getElementById('btn-run-reminder').click() };
+    btnCfg = {
+      label: label || 'Run Reminder Check (WF05)',
+      onClick: async (btn) => {
+        disablePreviousChatActions(btn, '✓ Reminder Checked');
+        document.getElementById('btn-run-reminder').click();
+      }
+    };
   }
   appendChatMessage(
     'assistant',
@@ -541,8 +654,34 @@ function wireEvents() {
     await selectCase(state.selectedCaseId);
   });
 
+  // Correction modal
+  const toggleCorr = (show) => document.getElementById('correction-modal').classList.toggle('hidden', !show);
+  document.getElementById('close-correction-btn').addEventListener('click', () => toggleCorr(false));
+  document.getElementById('cancel-correction-btn').addEventListener('click', () => toggleCorr(false));
+  document.getElementById('correction-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.selectedCase) return;
+    const body = {
+      expected_revision: state.selectedCase.revision,
+      is_correction: true,
+      earlier_record_id: document.getElementById('corr-earlier-id').value,
+      reason: document.getElementById('corr-reason').value.trim()
+    };
+    const nextAct = document.getElementById('corr-next-action').value.trim();
+    if (nextAct) body.next_action = nextAct;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) return toast(r.json.status || 'Correction failed', true);
+    toggleCorr(false);
+    toast(`Correction appended (rev ${r.json.revision})`);
+    await selectCase(state.selectedCaseId);
+  });
+
   document.getElementById('btn-cancel-case').addEventListener('click', async () => {
     if (!state.selectedCase) return;
+    if (!window.confirm(`Permanently cancel case "${state.selectedCase.business_name}"? Cancelled cases cannot be resumed.`)) return;
     const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/control`, {
       method: 'POST',
       body: JSON.stringify({ expected_revision: state.selectedCase.revision, action: 'CANCEL' })
@@ -583,7 +722,13 @@ function wireEvents() {
       checklist_patch: patch
     };
     const ts = document.getElementById('update-target-state').value;
-    if (ts) body.target_state = ts;
+    if (ts === '__AUTO__') {
+      if (['INVITED', 'AWAITING_CUSTOMER'].includes(state.selectedCase.state)) {
+        body.target_state = 'IN_PROGRESS';
+      }
+    } else if (ts) {
+      body.target_state = ts;
+    }
     const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
       method: 'POST',
       body: JSON.stringify(body)
@@ -669,13 +814,59 @@ function wireEvents() {
         outEl.textContent = `HTTP ${jump.status}\n${JSON.stringify(jump.json, null, 2)}`;
         await loadCases(true);
       } else if (g === 'handoff') {
-        const targetId = state.selectedCaseId;
-        if (!targetId) { outEl.textContent = 'Select an incomplete case first.'; return; }
+        let targetId = state.selectedCaseId;
+        let targetRev = state.selectedCase?.revision || 1;
+        const canUseSelected = state.selectedCase && ['IN_PROGRESS', 'AWAITING_SAFI'].includes(state.selectedCase.state) && !allChecklistReady(state.selectedCase);
+        if (!canUseSelected) {
+          const incompleteExisting = state.cases.find((c) => ['IN_PROGRESS', 'AWAITING_SAFI'].includes(c.state) && c.case_id !== targetId);
+          if (incompleteExisting) {
+            const stRes = await api(`/api/cases/${encodeURIComponent(incompleteExisting.case_id)}`);
+            if (stRes.ok && stRes.json.case && !allChecklistReady(stRes.json.case)) {
+              targetId = stRes.json.case.case_id;
+              targetRev = stRes.json.case.revision;
+            }
+          }
+        }
+        if (!canUseSelected && (!targetId || !['IN_PROGRESS', 'AWAITING_SAFI'].includes((state.cases.find((c) => c.case_id === targetId) || {}).state || ''))) {
+          const c = await api('/api/cases', {
+            method: 'POST',
+            body: JSON.stringify({
+              business_name: 'Incomplete Handoff Probe',
+              contact_reference: (state.overview?.config?.allowed_test_recipients || ['test@example.com'])[0],
+              authorized_contact_flag: true,
+              selected_needs: ['safi-office-base']
+            })
+          });
+          const inv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/invite`, {
+            method: 'POST',
+            body: JSON.stringify({ expected_revision: 1 })
+          });
+          const mv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
+            method: 'POST',
+            body: JSON.stringify({ expected_revision: inv.json.revision || 2, target_state: 'IN_PROGRESS' })
+          });
+          targetId = c.json.case_id;
+          targetRev = mv.json.revision || 3;
+          await loadCases(true);
+        }
         const r = await api(`/api/cases/${encodeURIComponent(targetId)}/handoff`, {
           method: 'POST',
-          body: JSON.stringify({ expected_revision: state.selectedCase?.revision || 1 })
+          body: JSON.stringify({ expected_revision: targetRev })
         });
-        outEl.textContent = `HTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
+        outEl.textContent = `Target: ${targetId}\nHTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
+      } else if (g === 'duplicate') {
+        const dupKey = `dup-probe-${Date.now()}`;
+        const payload = {
+          business_name: 'Duplicate Guard Probe',
+          contact_reference: (state.overview?.config?.allowed_test_recipients || ['test@example.com'])[0],
+          authorized_contact_flag: true,
+          selected_needs: ['safi-office-base'],
+          idempotency_key: dupKey
+        };
+        const first = await api('/api/cases', { method: 'POST', body: JSON.stringify(payload) });
+        const second = await api('/api/cases', { method: 'POST', body: JSON.stringify({ ...payload, case_id: `local-case-dup-${Date.now()}` }) });
+        outEl.textContent = `1st Call: HTTP ${first.status} (${first.json.case_id})\n2nd Replay (same idempotency_key): HTTP ${second.status}\n${JSON.stringify(second.json, null, 2)}`;
+        await loadCases(true);
       }
     });
   });
