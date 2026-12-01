@@ -201,6 +201,8 @@ function sanitizeCaseForAssistant(c) {
     selected_needs: c.selected_needs || [],
     checklist,
     all_5_checklist_gates_verified: allGatesComplete,
+    handoff_already_completed: c.state === 'READY_FOR_TECHNICAL_HANDOFF',
+    case_cancelled: c.state === 'CANCELLED',
     state_allows_direct_handoff: ['IN_PROGRESS', 'AWAITING_SAFI'].includes(c.state),
     notifications_summary: (c.notifications || []).map((n) => ({
       purpose: n.purpose,
@@ -263,7 +265,7 @@ async function handleAssistantChat(reqBody, actorEmail) {
     '2. You NEVER claim to have changed database state or sent emails yourself; state changes require staff clicking confirmation.',
     '3. Keep PII out of recommendations; refer to cases by case_id only.',
     '4. For next_technical_action, check "defined", "verified_by_staff", and "has_summary" (it does not use an "acknowledged" field).',
-    '5. Before APPROVE_HANDOFF can succeed, all_5_checklist_gates_verified must be true AND state_allows_direct_handoff must be true (state must be IN_PROGRESS or AWAITING_SAFI; if state is INVITED or AWAITING_CUSTOMER, recommend ADVANCE_AWAITING_SAFI first).',
+    '5. Check handoff status in this exact order: (a) If handoff_already_completed is true (state === READY_FOR_TECHNICAL_HANDOFF), tell staff the technical handoff is ALREADY completed/approved and the SAFI technical engineering team will coordinate the next Safi-Office stage (use recommended_action_type = "NONE", do NOT say handoff is blocked or tell staff to move back to AWAITING_SAFI). (b) If case_cancelled is true, tell staff the case is terminal CANCELLED (recommended_action_type = "NONE"). (c) Otherwise, before APPROVE_HANDOFF can succeed, all_5_checklist_gates_verified must be true AND state_allows_direct_handoff must be true (if state is INVITED or AWAITING_CUSTOMER, recommend ADVANCE_AWAITING_SAFI first).',
     'Return ONLY a JSON object with this exact shape (no markdown fences):',
     '{',
     '  "reply": "helpful plain-English response (2-5 sentences)",',
