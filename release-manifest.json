@@ -1,8 +1,8 @@
 {
   "product": "SAFI Customer Onboarding Automation",
   "sow": "SOW 038 v1.1",
-  "release_version": "1.3.0",
-  "pinned_at_utc": "2026-12-01T20:35:00Z",
+  "release_version": "1.3.1",
+  "pinned_at_utc": "2026-12-01T21:08:30Z",
   "environment_scope": "Local Docker Compose on Linux (Ubuntu 24.04 WSL2); company developer re-deploys on target Linux/SAFI host",
   "images": {
     "postgres": {
@@ -52,6 +52,6 @@
     "wf07_handoff_readiness.json": "4ddcb203bdd8ab458e49d71a87fcb1e58d138caf29cb0e51b70db4ae5722b964",
     "wf08_staff_intake_form.json": "63a61b2ed1ba8e3dd6abe3bcfeae7301536235e63cafecb462e7a8756e599ad5"
   },
-  "git_sha": "16f2bbef6439d69b5c27bc1c94e0d64db0f99898",
-  "git_tag": "v1.3.0"
+  "git_sha": "6832dfe5d2cf30972a1541edf184a97e3fc840bf",
+  "git_tag": "v1.3.1"
 }

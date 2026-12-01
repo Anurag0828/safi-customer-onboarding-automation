@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-01T20:53:15.935Z",
+  "generated_at_utc": "2026-12-01T21:08:02.908Z",
   "environment_disclosure": "Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.",
-  "git_sha": "16f2bbef6439d69b5c27bc1c94e0d64db0f99898",
+  "git_sha": "6832dfe5d2cf30972a1541edf184a97e3fc840bf",
   "results": [
     {
       "id": "A01",
@@ -16,19 +16,19 @@
       "id": "A02",
       "status": "PASS",
       "expected": "Two cases created; invalid JSON, duplicate idempotency_key, and unauthenticated call rejected",
-      "observed": "Created local-case-a-2e433ea1 & local-case-b-2e433ea1; rejected unauth (403), invalid JSON (400), duplicate (409)",
+      "observed": "Created local-case-a-6ab6b71f & local-case-b-6ab6b71f; rejected unauth (403), invalid JSON (400), duplicate (409)",
       "evidence": {
-        "caseA": "local-case-a-2e433ea1",
-        "caseB": "local-case-b-2e433ea1"
+        "caseA": "local-case-a-6ab6b71f",
+        "caseB": "local-case-b-6ab6b71f"
       }
     },
     {
       "id": "A03",
       "status": "PENDING_MAILBOX_CONFIRMATION",
       "expected": "Real Listmonk invitation dispatched (SENT), unapproved recipient rejected (403); operator confirms mailbox manually before marking DELIVERED_VERIFIED (SOW 5.3)",
-      "observed": "Dispatched invitation 26b0ba0d-e62c-41c6-9b23-128b60fa4d78 (delivery_state=SENT); unapproved rejected (403); Case A state IN_PROGRESS rev 3; inbox confirmation pending manual check",
+      "observed": "Dispatched invitation a4f6af00-8517-4e08-8c74-89330d5176e9 (delivery_state=SENT); unapproved rejected (403); Case A state IN_PROGRESS rev 3; inbox confirmation pending manual check",
       "evidence": {
-        "notification_id": "26b0ba0d-e62c-41c6-9b23-128b60fa4d78",
+        "notification_id": "a4f6af00-8517-4e08-8c74-89330d5176e9",
         "revision": 3
       }
     },
@@ -38,14 +38,14 @@
       "expected": "Real AI guidance proposed valid step without advancing state; staff confirmed",
       "observed": "AI proposed 'await_customer_reply'; state stayed unchanged until staff update rev 4",
       "evidence": {
-        "evidence_record_id": "7555cdda-8b95-4681-a35c-6fe4eefb304c"
+        "evidence_record_id": "e788bce5-4dd2-44da-935e-f3e63bc180b6"
       }
     },
     {
       "id": "A05",
       "status": "PASS",
       "expected": "Case state and evidence persist after n8n restart with no duplicate invitation",
-      "observed": "Restarted n8n; local-case-a-2e433ea1 persisted at AWAITING_CUSTOMER rev 5 with 1 invitation",
+      "observed": "Restarted n8n; local-case-a-6ab6b71f persisted at AWAITING_CUSTOMER rev 5 with 1 invitation",
       "evidence": {
         "revision": 5
       }
@@ -54,18 +54,18 @@
       "id": "A06",
       "status": "PASS",
       "expected": "Stale revision rejected (409), correction appended with earlier_record_id, UPDATE/DELETE blocked",
-      "observed": "Rejected stale rev; correction appended (1d26124c-8c08-4453-8ca4-dde83387807f); DB blocked UPDATE/DELETE",
+      "observed": "Rejected stale rev; correction appended (af2ddc7c-6d64-4f42-9c72-f1c280641790); DB blocked UPDATE/DELETE",
       "evidence": {
-        "correction_record_id": "1d26124c-8c08-4453-8ca4-dde83387807f"
+        "correction_record_id": "af2ddc7c-6d64-4f42-9c72-f1c280641790"
       }
     },
     {
       "id": "A07",
       "status": "PENDING_MAILBOX_CONFIRMATION",
       "expected": "Reminder dispatched via configured SMTP (SENT) and replay of same notification_key blocked (ALREADY_CLAIMED); confirm inbox receipt manually per SOW 5.3",
-      "observed": "Dispatched reminder d1482966-eedb-4ecd-8abb-35d4d817ae20; replay returned ALREADY_CLAIMED; inbox confirmation pending manual check",
+      "observed": "Dispatched reminder df1e5a39-bff9-4486-b12f-2ebc96becac1; replay returned ALREADY_CLAIMED; inbox confirmation pending manual check",
       "evidence": {
-        "notification_id": "d1482966-eedb-4ecd-8abb-35d4d817ae20"
+        "notification_id": "df1e5a39-bff9-4486-b12f-2ebc96becac1"
       }
     },
     {
@@ -95,21 +95,21 @@
       "id": "N02",
       "status": "PASS",
       "expected": "SQL injection/invalid intake rejected and cases table intact",
-      "observed": "Rejected invalid payload (400); cases table row count intact (10)",
+      "observed": "Rejected invalid payload (400); cases table row count intact (17)",
       "evidence": {}
     },
     {
       "id": "N03",
       "status": "PASS",
       "expected": "Cancelled case cannot be resumed",
-      "observed": "Resume on cancelled local-case-b-2e433ea1 rejected (409 TERMINAL_CANCELLED)",
+      "observed": "Resume on cancelled local-case-b-6ab6b71f rejected (409 TERMINAL_CANCELLED)",
       "evidence": {}
     },
     {
       "id": "N04",
       "status": "PASS",
       "expected": "Reminder sequence beyond max 3 is suppressed",
-      "observed": "4th reminder attempt on local-case-cap-2e433ea1 returned SUPPRESSED_OVER_LIMIT",
+      "observed": "4th reminder attempt on local-case-cap-6ab6b71f returned SUPPRESSED_OVER_LIMIT",
       "evidence": {}
     },
     {
@@ -123,7 +123,7 @@
       "id": "N05",
       "status": "PASS",
       "expected": "Future due_at prevents premature reminder dispatch",
-      "observed": "Reminder run for local-case-sm-2e433ea1 with 24h future due_at returned SUPPRESSED_NOT_DUE",
+      "observed": "Reminder run for local-case-sm-6ab6b71f with 24h future due_at returned SUPPRESSED_NOT_DUE",
       "evidence": {}
     },
     {
@@ -137,7 +137,7 @@
       "id": "N08",
       "status": "PASS",
       "expected": "DELIVERY_UNKNOWN reconciles to FAILED_PRE_SEND and permits retry sequence 2",
-      "observed": "Reconciled dcc303c8-c746-4eb5-82fd-fa4c9535f91b -> FAILED_PRE_SEND and retried invitation sequence 2 (SENT)",
+      "observed": "Reconciled 3e2a9b64-73aa-4c3c-8784-4c894867035e -> FAILED_PRE_SEND and retried invitation sequence 2 (SENT)",
       "evidence": {}
     },
     {
@@ -151,7 +151,7 @@
       "id": "A10",
       "status": "PASS",
       "expected": "Backup/restore roundtrip, docs, AI_LOG.md, and 4 extra negative tests verified",
-      "observed": "Backup & restore verified (local-case-a-2e433ea1 preserved); AI_LOG.md, manifest, and N01-N04 verified",
+      "observed": "Backup & restore verified (local-case-a-6ab6b71f preserved); AI_LOG.md, manifest, and N01-N04 verified",
       "evidence": {}
     },
     {

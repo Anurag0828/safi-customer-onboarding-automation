@@ -12,34 +12,27 @@ listmonk-1   | 2026/12/01 20:46:17.597567 main.go:106: v6.2.0 (ef0a7587 2026-06-
 listmonk-1   | 2026/12/01 20:46:17.597998 init.go:331: connecting to db: postgres:5432/listmonk
 listmonk-1   | 2026/12/01 20:46:19.482292 init.go:779: media upload provider: filesystem
 listmonk-1   | 2026/12/01 20:46:19.482711 init.go:687: initialized email (SMTP) messenger: username@smtp.yoursite.com
-portal-1     | [portal] SAFI Onboarding Staff Portal + AI Assistant listening on 3000
-portal-1     | [portal] SAFI Onboarding Staff Portal + AI Assistant listening on 3000
-portal-1     | [portal] SAFI Onboarding Staff Portal + AI Assistant listening on 3000
-n8n-1        | Starting migration CreateTestCaseExecutionTable1736947513045
-n8n-1        | Finished migration CreateTestCaseExecutionTable1736947513045
-n8n-1        | Starting migration AddErrorColumnsToTestRuns1737715421462
-n8n-1        | Finished migration AddErrorColumnsToTestRuns1737715421462
-n8n-1        | Starting migration CreateFolderTable1738709609940
-n8n-1        | Finished migration CreateFolderTable1738709609940
-n8n-1        | Starting migration CreateAnalyticsTables1739549398681
-n8n-1        | Finished migration CreateAnalyticsTables1739549398681
-n8n-1        | Starting migration UpdateParentFolderIdColumn1740445074052
 listmonk-1   | ⇨ http server started on [::]:9000
 listmonk-1   | 2026/12/01 20:46:54.985104 init.go:1060: reloading on signal ...
 listmonk-1   | 2026/12/01 20:46:54.985930 init.go:979: HTTP server shut down
 listmonk-1   | 2026/12/01 20:46:55.282023 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
 listmonk-1   | 2026/12/01 20:46:55.282316 init.go:331: connecting to db: postgres:5432/listmonk
-n8n-1        | Finished migration UpdateParentFolderIdColumn1740445074052
-n8n-1        | Starting migration RenameAnalyticsToInsights1741167584277
-n8n-1        | Finished migration RenameAnalyticsToInsights1741167584277
-n8n-1        | Starting migration AddScopesColumnToApiKeys1742918400000
-n8n-1        | Finished migration AddScopesColumnToApiKeys1742918400000
-n8n-1        | Starting migration ClearEvaluation1745322634000
-n8n-1        | Finished migration ClearEvaluation1745322634000
-n8n-1        | Starting migration AddWorkflowStatisticsRootCount1745587087521
-n8n-1        | Finished migration AddWorkflowStatisticsRootCount1745587087521
+n8n-1        | Starting migration CreateWorkflowPublishHistoryTable1764167920585
+n8n-1        | Finished migration CreateWorkflowPublishHistoryTable1764167920585
+n8n-1        | Starting migration BackfillMissingWorkflowHistoryRecords1765448186933
+n8n-1        | Finished migration BackfillMissingWorkflowHistoryRecords1765448186933
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
 listmonk-1   | 2026/12/01 20:46:57.231440 init.go:779: media upload provider: filesystem
 listmonk-1   | 2026/12/01 20:46:57.231747 init.go:687: initialized email (SMTP) messenger: [REDACTED_EMAIL]@smtp.gmail.com
+postgres-1   | 2026-12-01 20:46:12.674 UTC [42] LOG:  checkpoint complete: wrote 2769 buffers (16.9%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.152 s, sync=0.425 s, total=0.599 s; sync files=900, longest=0.006 s, average=0.001 s; distance=12806 kB, estimate=12806 kB; lsn=0/2171830, redo lsn=0/2171830
+postgres-1   | 2026-12-01 20:46:12.698 UTC [41] LOG:  database system is shut down
+postgres-1   |  done
+postgres-1   | server stopped
 listmonk-1   | ⇨ http server started on [::]:9000
 listmonk-1   | Launching listmonk with user=[root] group=[root] PUID=[0] PGID=[0]
 listmonk-1   | 2026/12/01 20:50:10.491985 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
@@ -47,101 +40,36 @@ listmonk-1   | 2026/12/01 20:50:10.492356 init.go:331: connecting to db: postgre
 listmonk-1   | 
 listmonk-1   | ** first time (idempotent) installation **
 listmonk-1   | 
-n8n-1        | Starting migration AddWorkflowArchivedColumn1745934666076
-n8n-1        | Finished migration AddWorkflowArchivedColumn1745934666076
-n8n-1        | Starting migration DropRoleTable1745934666077
-n8n-1        | Finished migration DropRoleTable1745934666077
-n8n-1        | Starting migration AddProjectDescriptionColumn1747824239000
-n8n-1        | Finished migration AddProjectDescriptionColumn1747824239000
-n8n-1        | Starting migration AddLastActiveAtColumnToUser1750252139166
-n8n-1        | Finished migration AddLastActiveAtColumnToUser1750252139166
-n8n-1        | Starting migration AddScopeTables1750252139166
-n8n-1        | Finished migration AddScopeTables1750252139166
-n8n-1        | Starting migration AddRolesTables1750252139167
 listmonk-1   | 2026/12/01 20:50:10.668243 install.go:53: skipping install as database appears to be already setup
 listmonk-1   | 2026/12/01 20:50:10.687735 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
 listmonk-1   | 2026/12/01 20:50:10.687973 init.go:331: connecting to db: postgres:5432/listmonk
-postgres-1   | The files belonging to this database system will be owned by user "postgres".
-postgres-1   | This user must also own the server process.
-postgres-1   | 
-postgres-1   | The database cluster will be initialized with locale "en_US.utf8".
-postgres-1   | The default database encoding has accordingly been set to "UTF8".
-postgres-1   | The default text search configuration will be set to "english".
-postgres-1   | 
 listmonk-1   | 2026/12/01 20:50:12.586355 init.go:779: media upload provider: filesystem
+n8n-1        | Version: 1.123.22
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Owner was set up successfully
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
 listmonk-1   | 2026/12/01 20:50:12.586898 init.go:687: initialized email (SMTP) messenger: [REDACTED_EMAIL]@smtp.gmail.com
 listmonk-1   | ⇨ http server started on [::]:9000
 listmonk-1   | Launching listmonk with user=[root] group=[root] PUID=[0] PGID=[0]
 listmonk-1   | 2026/12/01 20:52:52.874858 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
+postgres-1   | 
+portal-1     | [portal] SAFI Onboarding Staff Portal + AI Assistant listening on 3000
 listmonk-1   | 2026/12/01 20:52:52.875078 init.go:331: connecting to db: postgres:5432/listmonk
-listmonk-1   | 
-listmonk-1   | ** first time (idempotent) installation **
-listmonk-1   | 
-listmonk-1   | 2026/12/01 20:52:52.989585 install.go:53: skipping install as database appears to be already setup
-listmonk-1   | 2026/12/01 20:52:53.000211 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
-listmonk-1   | 2026/12/01 20:52:53.000359 init.go:331: connecting to db: postgres:5432/listmonk
-postgres-1   | Data page checksums are disabled.
-postgres-1   | 
-postgres-1   | fixing permissions on existing directory /var/lib/postgresql/data ... ok
-postgres-1   | creating subdirectories ... ok
-postgres-1   | selecting dynamic shared memory implementation ... posix
-postgres-1   | selecting default max_connections ... 100
-postgres-1   | selecting default shared_buffers ... 128MB
-postgres-1   | selecting default time zone ... UTC
-postgres-1   | creating configuration files ... ok
-postgres-1   | running bootstrap script ... ok
-postgres-1   | sh: locale: not found
-postgres-1   | 2026-12-01 20:46:09.890 UTC [35] WARNING:  no usable system locales were found
-postgres-1   | performing post-bootstrap initialization ... ok
-postgres-1   | initdb: warning: enabling "trust" authentication for local connections
-postgres-1   | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
-postgres-1   | syncing data to disk ... ok
-postgres-1   | 
-postgres-1   | 
-postgres-1   | Success. You can now start the database server using:
-postgres-1   | 
-postgres-1   |     pg_ctl -D /var/lib/postgresql/data -l logfile start
-postgres-1   | 
-postgres-1   | waiting for server to start....2026-12-01 20:46:11.554 UTC [41] LOG:  starting PostgreSQL 16.8 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
-postgres-1   | 2026-12-01 20:46:11.560 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-postgres-1   | 2026-12-01 20:46:11.575 UTC [44] LOG:  database system was shut down at 2026-12-01 20:46:10 UTC
-postgres-1   | 2026-12-01 20:46:11.587 UTC [41] LOG:  database system is ready to accept connections
-postgres-1   |  done
-postgres-1   | server started
-postgres-1   | 
-postgres-1   | /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/00-init-dbs-and-roles.sh
-postgres-1   | CREATE ROLE
-postgres-1   | ALTER ROLE
-postgres-1   | CREATE ROLE
-postgres-1   | ALTER ROLE
-postgres-1   | CREATE ROLE
-postgres-1   | ALTER ROLE
-postgres-1   | CREATE DATABASE
-postgres-1   | CREATE DATABASE
-postgres-1   | CREATE DATABASE
-postgres-1   | 
-postgres-1   | waiting for server to shut down...2026-12-01 20:46:12.066 UTC [41] LOG:  received fast shutdown request
-postgres-1   | .2026-12-01 20:46:12.071 UTC [41] LOG:  aborting any active transactions
-postgres-1   | 2026-12-01 20:46:12.075 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
-postgres-1   | 2026-12-01 20:46:12.076 UTC [42] LOG:  shutting down
-n8n-1        | Finished migration AddRolesTables1750252139167
-n8n-1        | Starting migration LinkRoleToUserTable1750252139168
-n8n-1        | Finished migration LinkRoleToUserTable1750252139168
-n8n-1        | Starting migration RemoveOldRoleColumn1750252139170
-n8n-1        | Finished migration RemoveOldRoleColumn1750252139170
-n8n-1        | Starting migration AddInputsOutputsToTestCaseExecution1752669793000
-n8n-1        | Finished migration AddInputsOutputsToTestCaseExecution1752669793000
-n8n-1        | Starting migration LinkRoleToProjectRelationTable1753953244168
-n8n-1        | Finished migration LinkRoleToProjectRelationTable1753953244168
-n8n-1        | Starting migration CreateDataStoreTables1754475614601
-n8n-1        | Finished migration CreateDataStoreTables1754475614601
-n8n-1        | Starting migration ReplaceDataStoreTablesWithDataTables1754475614602
-postgres-1   | 2026-12-01 20:46:12.079 UTC [42] LOG:  checkpoint starting: shutdown immediate
-postgres-1   | 2026-12-01 20:46:12.674 UTC [42] LOG:  checkpoint complete: wrote 2769 buffers (16.9%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.152 s, sync=0.425 s, total=0.599 s; sync files=900, longest=0.006 s, average=0.001 s; distance=12806 kB, estimate=12806 kB; lsn=0/2171830, redo lsn=0/2171830
-postgres-1   | 2026-12-01 20:46:12.698 UTC [41] LOG:  database system is shut down
-postgres-1   |  done
-postgres-1   | server stopped
-postgres-1   | 
+portal-1     | [portal] SAFI Onboarding Staff Portal + AI Assistant listening on 3000
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
 postgres-1   | PostgreSQL init process complete; ready for start up.
 postgres-1   | 
 postgres-1   | 2026-12-01 20:46:12.822 UTC [1] LOG:  starting PostgreSQL 16.8 on x86_64-pc-linux-musl, compiled by gcc (Alpine 14.2.0) 14.2.0, 64-bit
@@ -150,57 +78,14 @@ postgres-1   | 2026-12-01 20:46:12.822 UTC [1] LOG:  listening on IPv6 address "
 postgres-1   | 2026-12-01 20:46:12.831 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
 postgres-1   | 2026-12-01 20:46:12.844 UTC [58] LOG:  database system was shut down at 2026-12-01 20:46:12 UTC
 postgres-1   | 2026-12-01 20:46:12.860 UTC [1] LOG:  database system is ready to accept connections
-n8n-1        | Finished migration ReplaceDataStoreTablesWithDataTables1754475614602
-listmonk-1   | 2026/12/01 20:52:54.947879 init.go:779: media upload provider: filesystem
-listmonk-1   | 2026/12/01 20:52:54.948276 init.go:687: initialized email (SMTP) messenger: [REDACTED_EMAIL]@smtp.gmail.com
-listmonk-1   | ⇨ http server started on [::]:9000
-n8n-1        | Starting migration AddTimestampsToRoleAndRoleIndexes1756906557570
-n8n-1        | Finished migration AddTimestampsToRoleAndRoleIndexes1756906557570
-n8n-1        | Starting migration AddAudienceColumnToApiKeys1758731786132
-n8n-1        | Finished migration AddAudienceColumnToApiKeys1758731786132
-n8n-1        | Starting migration AddProjectIdToVariableTable1758794506893
-n8n-1        | Finished migration AddProjectIdToVariableTable1758794506893
-n8n-1        | Starting migration ChangeValueTypesForInsights1759399811000
-n8n-1        | Finished migration ChangeValueTypesForInsights1759399811000
-n8n-1        | Starting migration CreateChatHubTables1760019379982
-n8n-1        | Finished migration CreateChatHubTables1760019379982
-n8n-1        | Starting migration CreateChatHubAgentTable1760020000000
-n8n-1        | Finished migration CreateChatHubAgentTable1760020000000
-n8n-1        | Starting migration UniqueRoleNames1760020838000
-n8n-1        | Finished migration UniqueRoleNames1760020838000
-n8n-1        | Starting migration CreateOAuthEntities1760116750277
-n8n-1        | Finished migration CreateOAuthEntities1760116750277
-n8n-1        | Starting migration CreateWorkflowDependencyTable1760314000000
 postgres-1   | 2026-12-01 20:46:14.892 UTC [70] ERROR:  relation "settings" does not exist at character 22
 postgres-1   | 2026-12-01 20:46:14.892 UTC [70] STATEMENT:  SELECT count(*) FROM settings
-n8n-1        | Finished migration CreateWorkflowDependencyTable1760314000000
-n8n-1        | Starting migration DropUnusedChatHubColumns1760965142113
-n8n-1        | Finished migration DropUnusedChatHubColumns1760965142113
-n8n-1        | Starting migration AddWorkflowVersionColumn1761047826451
-n8n-1        | Finished migration AddWorkflowVersionColumn1761047826451
-n8n-1        | Starting migration ChangeDependencyInfoToJson1761655473000
-n8n-1        | Finished migration ChangeDependencyInfoToJson1761655473000
-n8n-1        | Starting migration AddAttachmentsToChatHubMessages1761773155024
-n8n-1        | Finished migration AddAttachmentsToChatHubMessages1761773155024
-n8n-1        | Starting migration AddToolsColumnToChatHubTables1761830340990
-n8n-1        | Finished migration AddToolsColumnToChatHubTables1761830340990
-n8n-1        | Starting migration AddWorkflowDescriptionColumn1762177736257
-n8n-1        | Finished migration AddWorkflowDescriptionColumn1762177736257
-n8n-1        | Starting migration BackfillMissingWorkflowHistoryRecords1762763704614
-n8n-1        | Finished migration BackfillMissingWorkflowHistoryRecords1762763704614
-n8n-1        | Starting migration ChangeDefaultForIdInUserTable1762771264000
-n8n-1        | Finished migration ChangeDefaultForIdInUserTable1762771264000
-n8n-1        | Starting migration AddIsGlobalColumnToCredentialsTable1762771954619
-n8n-1        | Finished migration AddIsGlobalColumnToCredentialsTable1762771954619
-n8n-1        | Starting migration AddWorkflowHistoryAutoSaveFields1762847206508
-n8n-1        | Finished migration AddWorkflowHistoryAutoSaveFields1762847206508
-n8n-1        | Starting migration AddActiveVersionIdColumn1763047800000
-n8n-1        | Finished migration AddActiveVersionIdColumn1763047800000
-n8n-1        | Starting migration ChangeOAuthStateColumnToUnboundedVarchar1763572724000
-n8n-1        | Finished migration ChangeOAuthStateColumnToUnboundedVarchar1763572724000
-n8n-1        | Starting migration CreateBinaryDataTable1763716655000
 postgres-1   | 2026-12-01 20:48:37.058 UTC [775] ERROR:  value too long for type character varying(16)
 postgres-1   | 2026-12-01 20:48:37.058 UTC [775] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+listmonk-1   | 
+listmonk-1   | ** first time (idempotent) installation **
+listmonk-1   | 
 postgres-1   | 2026-12-01 20:48:53.738 UTC [859] ERROR:  permission denied for table case_evidence
 postgres-1   | 2026-12-01 20:48:53.738 UTC [859] STATEMENT:  UPDATE case_evidence SET result = 'REJECTED' WHERE case_id = 'local-case-a-ff1767c4';
 postgres-1   | 2026-12-01 20:48:54.127 UTC [867] ERROR:  permission denied for table case_evidence
@@ -208,6 +93,29 @@ postgres-1   | 2026-12-01 20:48:54.127 UTC [867] STATEMENT:  DELETE FROM case_ev
 postgres-1   | 2026-12-01 20:49:00.576 UTC [877] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:49:00.576 UTC [877] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
 postgres-1   | 2026-12-01 20:49:00.576 UTC [877] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+listmonk-1   | 2026/12/01 20:52:52.989585 install.go:53: skipping install as database appears to be already setup
+n8n-1        | Version: 1.123.22
+listmonk-1   | 2026/12/01 20:52:53.000211 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
+listmonk-1   | 2026/12/01 20:52:53.000359 init.go:331: connecting to db: postgres:5432/listmonk
+listmonk-1   | 2026/12/01 20:52:54.947879 init.go:779: media upload provider: filesystem
+listmonk-1   | 2026/12/01 20:52:54.948276 init.go:687: initialized email (SMTP) messenger: [REDACTED_EMAIL]@smtp.gmail.com
+listmonk-1   | ⇨ http server started on [::]:9000
+listmonk-1   | Launching listmonk with user=[root] group=[root] PUID=[0] PGID=[0]
+listmonk-1   | 2026/12/01 21:07:48.793250 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
+listmonk-1   | 2026/12/01 21:07:48.793432 init.go:331: connecting to db: postgres:5432/listmonk
+listmonk-1   | 
+listmonk-1   | ** first time (idempotent) installation **
+listmonk-1   | 
+listmonk-1   | 2026/12/01 21:07:48.866881 install.go:53: skipping install as database appears to be already setup
+listmonk-1   | 2026/12/01 21:07:48.874540 main.go:106: v6.2.0 (ef0a7587 2026-06-26T10:21:29Z, linux/amd64)
+listmonk-1   | 2026/12/01 21:07:48.874841 init.go:331: connecting to db: postgres:5432/listmonk
+n8n-1        | Start Active Workflows:
+n8n-1        | Received request for unknown webhook: The requested webhook "GET safi/cases/status" is not registered.
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
 postgres-1   | 2026-12-01 20:49:18.775 UTC [834] ERROR:  value too long for type character varying(16)
 postgres-1   | 2026-12-01 20:49:18.775 UTC [834] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
 postgres-1   | 2026-12-01 20:49:34.789 UTC [944] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
@@ -215,9 +123,6 @@ postgres-1   | 2026-12-01 20:49:34.789 UTC [944] DETAIL:  Key (email)=([REDACTED
 postgres-1   | 2026-12-01 20:49:34.789 UTC [944] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
 postgres-1   | 2026-12-01 20:49:39.917 UTC [982] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:49:39.917 UTC [982] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
-n8n-1        | Finished migration CreateBinaryDataTable1763716655000
-n8n-1        | Starting migration CreateWorkflowPublishHistoryTable1764167920585
-n8n-1        | Finished migration CreateWorkflowPublishHistoryTable1764167920585
 postgres-1   | 2026-12-01 20:49:39.917 UTC [982] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
 postgres-1   | 2026-12-01 20:49:42.607 UTC [1007] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:49:42.607 UTC [1007] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
@@ -233,9 +138,50 @@ postgres-1   | 2026-12-01 20:49:46.584 UTC [1053] DETAIL:  Key (email)=([REDACTE
 postgres-1   | 2026-12-01 20:49:46.584 UTC [1053] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
 postgres-1   | 2026-12-01 20:49:47.206 UTC [1056] ERROR:  permission denied for table case_evidence
 postgres-1   | 2026-12-01 20:49:47.206 UTC [1056] STATEMENT:  DELETE FROM case_evidence WHERE case_id = $1
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+listmonk-1   | 2026/12/01 21:07:49.661712 init.go:779: media upload provider: filesystem
+listmonk-1   | 2026/12/01 21:07:49.661911 init.go:687: initialized email (SMTP) messenger: [REDACTED_EMAIL]@smtp.gmail.com
+listmonk-1   | ⇨ http server started on [::]:9000
 postgres-1   | 2026-12-01 20:49:48.831 UTC [834] ERROR:  value too long for type character varying(16)
 postgres-1   | 2026-12-01 20:49:48.831 UTC [834] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20), ($21, $22, $23, $24) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
 postgres-1   | 2026-12-01 20:50:02.331 UTC [834] ERROR:  value too long for type character varying(16)
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Received SIGTERM. Shutting down...
 postgres-1   | 2026-12-01 20:50:02.331 UTC [834] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20), ($21, $22, $23, $24) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
 postgres-1   | 2026-12-01 20:50:03.578 UTC [56] LOG:  checkpoint starting: immediate force wait
 postgres-1   | 2026-12-01 20:50:03.905 UTC [56] LOG:  checkpoint complete: wrote 906 buffers (5.5%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.036 s, sync=0.269 s, total=0.328 s; sync files=676, longest=0.006 s, average=0.001 s; distance=9481 kB, estimate=9481 kB; lsn=0/2AB3D48, redo lsn=0/2AB3D10
@@ -247,172 +193,10 @@ postgres-1   | 2026-12-01 20:50:04.102 UTC [56] LOG:  checkpoint starting: immed
 postgres-1   | 2026-12-01 20:50:04.130 UTC [56] LOG:  checkpoint complete: wrote 8 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.005 s, sync=0.007 s, total=0.028 s; sync files=8, longest=0.004 s, average=0.001 s; distance=9 kB, estimate=6914 kB; lsn=0/2ABAB18, redo lsn=0/2ABAAE0
 postgres-1   | 2026-12-01 20:50:08.359 UTC [56] LOG:  checkpoint starting: immediate force wait
 postgres-1   | 2026-12-01 20:50:09.247 UTC [56] LOG:  checkpoint complete: wrote 4013 buffers (24.5%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.236 s, sync=0.630 s, total=0.889 s; sync files=1612, longest=0.006 s, average=0.001 s; distance=20070 kB, estimate=20070 kB; lsn=0/3E544A0, redo lsn=0/3E54468
-n8n-1        | Starting migration BackfillMissingWorkflowHistoryRecords1765448186933
-n8n-1        | Finished migration BackfillMissingWorkflowHistoryRecords1765448186933
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
-n8n-1        | Owner was set up successfully
-n8n-1        | Received SIGTERM. Shutting down...
-n8n-1        | 
-n8n-1        | Stopping n8n...
-n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
-n8n-1        | Initializing n8n process
-n8n-1        | Error tracking disabled because this release is older than 6 weeks.
-n8n-1        | n8n ready on ::, port 5678
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | Start Active Workflows:
-n8n-1        | Received request for unknown webhook: The requested webhook "GET safi/cases/status" is not registered.
-n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
-n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
-n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
-n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
-n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
-n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
-n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
-n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
-n8n-1        | Received SIGTERM. Shutting down...
-n8n-1        | Deregistered all crons for workflow
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | 
-n8n-1        | Stopping n8n...
-n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
-n8n-1        | Initializing n8n process
-n8n-1        | Error tracking disabled because this release is older than 6 weeks.
-n8n-1        | n8n ready on ::, port 5678
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | Start Active Workflows:
-n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
-n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
-n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
-n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
-n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
-n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
-n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
-n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | Received SIGTERM. Shutting down...
-n8n-1        | Deregistered all crons for workflow
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | 
-n8n-1        | Stopping n8n...
-n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
-n8n-1        | Initializing n8n process
-n8n-1        | Error tracking disabled because this release is older than 6 weeks.
-n8n-1        | n8n ready on ::, port 5678
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | Start Active Workflows:
-n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
-n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
-n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
-n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
-n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
-n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
-n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
-n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | Received SIGTERM. Shutting down...
-n8n-1        | Deregistered all crons for workflow
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | 
-n8n-1        | Stopping n8n...
-n8n-1        | (node:8) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
-n8n-1        | Initializing n8n process
-n8n-1        | Error tracking disabled because this release is older than 6 weeks.
-n8n-1        | n8n ready on ::, port 5678
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | Start Active Workflows:
-n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
-n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
-n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
-n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
-n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
-n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
-n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
-n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | Received SIGTERM. Shutting down...
-n8n-1        | Deregistered all crons for workflow
 postgres-1   | 2026-12-01 20:50:58.330 UTC [1261] ERROR:  value too long for type character varying(16)
 postgres-1   | 2026-12-01 20:50:58.330 UTC [1261] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
-n8n-1        | Error while saving insights metadata and raw data
-n8n-1        | 
-n8n-1        | Stopping n8n...
-n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
-n8n-1        | Initializing n8n process
-n8n-1        | Error tracking disabled because this release is older than 6 weeks.
-n8n-1        | n8n ready on ::, port 5678
-n8n-1        | 
-n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
-n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
-n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
-n8n-1        | 
-n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
-n8n-1        | Version: 1.123.22
-n8n-1        | Start Active Workflows:
-n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
-n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
 postgres-1   | 2026-12-01 20:51:00.580 UTC [1322] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:51:00.580 UTC [1322] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
-n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
-n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
-n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
-n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
-n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
-n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
-n8n-1        | 
-n8n-1        | Editor is now accessible via:
-n8n-1        | http://127.0.0.1:5680
 postgres-1   | 2026-12-01 20:51:00.580 UTC [1322] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
 postgres-1   | 2026-12-01 20:51:16.770 UTC [1359] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:51:16.770 UTC [1359] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
@@ -429,6 +213,27 @@ postgres-1   | 2026-12-01 20:51:54.204 UTC [1440] STATEMENT:  WITH sub AS ( INSE
 postgres-1   | 2026-12-01 20:51:56.018 UTC [1443] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
 postgres-1   | 2026-12-01 20:51:56.018 UTC [1443] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
 postgres-1   | 2026-12-01 20:51:56.018 UTC [1443] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
 postgres-1   | 2026-12-01 20:52:01.497 UTC [1379] ERROR:  value too long for type character varying(16)
 postgres-1   | 2026-12-01 20:52:01.497 UTC [1379] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
 postgres-1   | 2026-12-01 20:52:18.040 UTC [1489] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
@@ -465,6 +270,291 @@ postgres-1   | 2026-12-01 20:52:46.271 UTC [56] LOG:  checkpoint complete: wrote
 postgres-1   | 2026-12-01 20:52:46.307 UTC [56] LOG:  checkpoint starting: immediate force wait
 postgres-1   | 2026-12-01 20:52:46.334 UTC [56] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.005 s, sync=0.005 s, total=0.028 s; sync files=3, longest=0.003 s, average=0.002 s; distance=9 kB, estimate=15366 kB; lsn=0/4730040, redo lsn=0/472FFF0
 postgres-1   | 2026-12-01 20:52:46.418 UTC [56] LOG:  checkpoint starting: immediate force wait
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
 postgres-1   | 2026-12-01 20:52:46.448 UTC [56] LOG:  checkpoint complete: wrote 8 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.006 s, sync=0.008 s, total=0.031 s; sync files=8, longest=0.005 s, average=0.001 s; distance=13 kB, estimate=13831 kB; lsn=0/47334F8, redo lsn=0/47334C0
 postgres-1   | 2026-12-01 20:52:50.812 UTC [56] LOG:  checkpoint starting: immediate force wait
 postgres-1   | 2026-12-01 20:52:51.722 UTC [56] LOG:  checkpoint complete: wrote 4069 buffers (24.8%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.249 s, sync=0.640 s, total=0.910 s; sync files=1612, longest=0.008 s, average=0.001 s; distance=20525 kB, estimate=20525 kB; lsn=0/5B3E998, redo lsn=0/5B3E960
+postgres-1   | 2026-12-01 20:53:40.602 UTC [1805] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:53:40.602 UTC [1805] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:54:00.234 UTC [1902] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:54:00.234 UTC [1902] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:54:00.234 UTC [1902] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:54:00.240 UTC [1903] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:54:00.240 UTC [1903] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:54:00.240 UTC [1903] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:54:10.293 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:54:10.293 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:54:40.297 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:54:40.297 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:55:00.190 UTC [2011] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:55:00.190 UTC [2011] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:55:00.190 UTC [2011] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:55:10.302 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:55:10.302 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:55:40.312 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:55:40.312 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:56:00.223 UTC [2117] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:56:00.223 UTC [2117] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:56:00.223 UTC [2117] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:56:10.317 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:56:10.317 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:56:40.321 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:56:40.321 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:57:10.327 UTC [1904] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:57:10.327 UTC [1904] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:57:27.724 UTC [2269] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:57:27.724 UTC [2269] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:57:27.724 UTC [2269] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:57:40.333 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:57:40.333 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:57:50.470 UTC [56] LOG:  checkpoint starting: time
+postgres-1   | 2026-12-01 20:58:00.135 UTC [2333] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:58:00.135 UTC [2333] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:58:00.135 UTC [2333] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:58:10.338 UTC [2332] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:58:10.338 UTC [2332] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:58:40.342 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:58:40.342 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:59:00.123 UTC [2433] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 20:59:00.123 UTC [2433] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 20:59:00.123 UTC [2433] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 20:59:10.346 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:59:10.346 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 20:59:40.350 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 20:59:40.350 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:00:00.133 UTC [2538] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:00:00.133 UTC [2538] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:00:00.133 UTC [2538] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:00:01.480 UTC [56] LOG:  checkpoint complete: wrote 1307 buffers (8.0%); 0 WAL file(s) added, 0 removed, 1 recycled; write=130.929 s, sync=0.062 s, total=131.010 s; sync files=398, longest=0.003 s, average=0.001 s; distance=6438 kB, estimate=19116 kB; lsn=0/6296F58, redo lsn=0/61881A8
+postgres-1   | 2026-12-01 21:00:10.355 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:00:10.355 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:00:40.359 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:00:40.359 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:01:10.364 UTC [2642] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:01:10.364 UTC [2642] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:01:40.369 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:01:40.369 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:02:10.376 UTC [2730] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:02:10.376 UTC [2730] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:02:39.956 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:02:39.956 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:02:50.147 UTC [56] LOG:  checkpoint starting: time
+postgres-1   | 2026-12-01 21:03:02.215 UTC [56] LOG:  checkpoint complete: wrote 121 buffers (0.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=12.053 s, sync=0.008 s, total=12.069 s; sync files=36, longest=0.002 s, average=0.001 s; distance=1520 kB, estimate=17356 kB; lsn=0/63278C0, redo lsn=0/6304508
+postgres-1   | 2026-12-01 21:03:09.961 UTC [2215] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:03:09.961 UTC [2215] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:03:39.968 UTC [2730] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:03:39.968 UTC [2730] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:04:09.972 UTC [2730] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:04:09.972 UTC [2730] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:04:39.977 UTC [2730] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:04:39.977 UTC [2730] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:05:09.982 UTC [3066] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:05:09.982 UTC [3066] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:05:39.990 UTC [3066] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:05:39.990 UTC [3066] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:06:09.994 UTC [3066] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:06:09.994 UTC [3066] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:06:38.235 UTC [3231] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:06:38.235 UTC [3231] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:06:38.235 UTC [3231] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:06:39.999 UTC [3186] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:06:39.999 UTC [3186] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:8) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+postgres-1   | 2026-12-01 21:06:40.695 UTC [3066] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:06:40.695 UTC [3066] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:06:48.900 UTC [3261] ERROR:  permission denied for table case_evidence
+postgres-1   | 2026-12-01 21:06:48.900 UTC [3261] STATEMENT:  UPDATE case_evidence SET result = 'REJECTED' WHERE case_id = 'local-case-a-6ab6b71f';
+postgres-1   | 2026-12-01 21:06:49.102 UTC [3268] ERROR:  permission denied for table case_evidence
+postgres-1   | 2026-12-01 21:06:49.102 UTC [3268] STATEMENT:  DELETE FROM case_evidence WHERE case_id = 'local-case-a-6ab6b71f';
+postgres-1   | 2026-12-01 21:07:00.204 UTC [3294] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:00.204 UTC [3294] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:00.204 UTC [3294] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:06.092 UTC [3306] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:06.092 UTC [3306] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:06.092 UTC [3306] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:16.362 UTC [3245] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:07:16.362 UTC [3245] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:07:27.160 UTC [3340] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:27.160 UTC [3340] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:27.160 UTC [3340] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:29.310 UTC [3374] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:29.310 UTC [3374] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:29.310 UTC [3374] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:30.325 UTC [3405] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:30.325 UTC [3405] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:30.325 UTC [3405] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:31.055 UTC [3414] ERROR:  permission denied for table cases
+postgres-1   | 2026-12-01 21:07:31.055 UTC [3414] STATEMENT:  INSERT INTO cases(case_id, idempotency_key, template_id, template_version, contact_reference, business_name, authorized_contact_flag) VALUES ('forged-1','forged-1','t','1','a@b.c','x',true);
+postgres-1   | 2026-12-01 21:07:31.193 UTC [3421] ERROR:  permission denied for table cases
+postgres-1   | 2026-12-01 21:07:31.193 UTC [3421] STATEMENT:  UPDATE cases SET state = 'READY_FOR_TECHNICAL_HANDOFF' WHERE case_id = 'local-case-sm-6ab6b71f';
+postgres-1   | 2026-12-01 21:07:31.337 UTC [3428] ERROR:  permission denied for table case_evidence
+postgres-1   | 2026-12-01 21:07:31.337 UTC [3428] STATEMENT:  INSERT INTO case_evidence(case_id, operation, actor, revision, result) VALUES ('local-case-sm-6ab6b71f','FORGED','bad-actor',1,'PASS');
+postgres-1   | 2026-12-01 21:07:31.884 UTC [3443] ERROR:  duplicate key value violates unique constraint "subscribers_email_key"
+postgres-1   | 2026-12-01 21:07:31.884 UTC [3443] DETAIL:  Key (email)=([REDACTED_EMAIL]) already exists.
+postgres-1   | 2026-12-01 21:07:31.884 UTC [3443] STATEMENT:  WITH sub AS ( INSERT INTO subscribers (uuid, email, name, status, attribs) VALUES($1, $2, $3, $4, $5) RETURNING id, status ), listIDs AS ( SELECT id FROM lists WHERE (CASE WHEN CARDINALITY($6::INT[]) > 0 THEN id=ANY($6) ELSE uuid=ANY($7::UUID[]) END) ), subs AS ( INSERT INTO subscriber_lists (subscriber_id, list_id, status) VALUES( (SELECT id FROM sub), UNNEST(ARRAY(SELECT id FROM listIDs)), (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END) ) ON CONFLICT (subscriber_id, list_id) DO UPDATE SET updated_at=NOW(), status=( CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted' THEN 'unsubscribed'::subscription_status ELSE $8::subscription_status END ) ) SELECT id from sub;
+postgres-1   | 2026-12-01 21:07:32.078 UTC [3446] ERROR:  permission denied for table case_evidence
+postgres-1   | 2026-12-01 21:07:32.078 UTC [3446] STATEMENT:  DELETE FROM case_evidence WHERE case_id = $1
+postgres-1   | 2026-12-01 21:07:44.951 UTC [3244] ERROR:  value too long for type character varying(16)
+postgres-1   | 2026-12-01 21:07:44.951 UTC [3244] STATEMENT:  INSERT INTO "public"."insights_metadata"("workflowId", "projectId", "workflowName", "projectName") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12), ($13, $14, $15, $16), ($17, $18, $19, $20), ($21, $22, $23, $24) ON CONFLICT ( "workflowId" ) DO UPDATE SET "workflowId" = EXCLUDED."workflowId", "projectId" = EXCLUDED."projectId", "workflowName" = EXCLUDED."workflowName", "projectName" = EXCLUDED."projectName"  RETURNING "metaId"
+postgres-1   | 2026-12-01 21:07:45.615 UTC [56] LOG:  checkpoint starting: immediate force wait
+postgres-1   | 2026-12-01 21:07:45.642 UTC [56] LOG:  checkpoint complete: wrote 414 buffers (2.5%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.007 s, sync=0.012 s, total=0.027 s; sync files=57, longest=0.004 s, average=0.001 s; distance=4914 kB, estimate=16112 kB; lsn=0/67D0F28, redo lsn=0/67D0EF0
+postgres-1   | 2026-12-01 21:07:45.656 UTC [56] LOG:  checkpoint starting: immediate force wait
+postgres-1   | 2026-12-01 21:07:45.669 UTC [56] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.003 s, total=0.013 s; sync files=3, longest=0.002 s, average=0.001 s; distance=14 kB, estimate=14502 kB; lsn=0/67D4770, redo lsn=0/67D4738
+postgres-1   | 2026-12-01 21:07:45.684 UTC [56] LOG:  checkpoint starting: immediate force wait
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+postgres-1   | 2026-12-01 21:07:45.696 UTC [56] LOG:  checkpoint complete: wrote 3 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.003 s, total=0.013 s; sync files=3, longest=0.002 s, average=0.001 s; distance=11 kB, estimate=13053 kB; lsn=0/67D7408, redo lsn=0/67D73D0
+postgres-1   | 2026-12-01 21:07:45.733 UTC [56] LOG:  checkpoint starting: immediate force wait
+postgres-1   | 2026-12-01 21:07:45.745 UTC [56] LOG:  checkpoint complete: wrote 8 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.003 s, sync=0.003 s, total=0.013 s; sync files=8, longest=0.002 s, average=0.001 s; distance=16 kB, estimate=11749 kB; lsn=0/67DB630, redo lsn=0/67DB5F8
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+postgres-1   | 2026-12-01 21:07:47.637 UTC [56] LOG:  checkpoint starting: immediate force wait
+postgres-1   | 2026-12-01 21:07:47.966 UTC [56] LOG:  checkpoint complete: wrote 4186 buffers (25.5%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.076 s, sync=0.246 s, total=0.330 s; sync files=1613, longest=0.004 s, average=0.001 s; distance=21435 kB, estimate=21435 kB; lsn=0/7CCA458, redo lsn=0/7CCA420
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | Received SIGTERM. Shutting down...
+n8n-1        | Deregistered all crons for workflow
+n8n-1        | Error while saving insights metadata and raw data
+n8n-1        | 
+n8n-1        | Stopping n8n...
+n8n-1        | (node:7) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+n8n-1        | (Use `node --trace-deprecation ...` to show where the warning was created)
+n8n-1        | Initializing n8n process
+n8n-1        | Error tracking disabled because this release is older than 6 weeks.
+n8n-1        | n8n ready on ::, port 5678
+n8n-1        | 
+n8n-1        | There are deprecations related to your environment variables. Please take the recommended actions to update your configuration:
+n8n-1        |  - N8N_RUNNERS_ENABLED -> Running n8n without task runners is deprecated. Task runners will be turned on by default in a future version. Please set `N8N_RUNNERS_ENABLED=true` to enable task runners now and avoid potential issues in the future. Learn more: https://docs.n8n.io/hosting/configuration/task-runners/
+n8n-1        |  - N8N_GIT_NODE_DISABLE_BARE_REPOS -> Support for bare repositories in the Git Node will be removed in a future version due to security concerns. If you are not using bare repositories in the Git Node, please set N8N_GIT_NODE_DISABLE_BARE_REPOS=true. Learn more: https://docs.n8n.io/hosting/configuration/environment-variables/security/
+n8n-1        | 
+n8n-1        | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1        | Version: 1.123.22
+n8n-1        | Start Active Workflows:
+n8n-1        | Activated workflow "WF01 - Staff Case Intake" (ID: safi-wf01-staff-intake)
+n8n-1        | Activated workflow "WF02 - Send Staff-Approved Invitation" (ID: safi-wf02-send-invitation)
+n8n-1        | Activated workflow "WF03 - Case Status & Transactional Update" (ID: safi-wf03-case-status-update)
+n8n-1        | Activated workflow "WF04 - AI Next-Step Guidance (Non-Sensitive)" (ID: safi-wf04-ai-guidance)
+n8n-1        | Activated workflow "WF05 - Bounded Reminder Scheduler" (ID: safi-wf05-reminder-scheduler)
+n8n-1        | Activated workflow "WF06 - Suspend, Resume, or Cancel Case" (ID: safi-wf06-suspend-resume-cancel)
+n8n-1        | Activated workflow "WF07 - Staff Handoff Readiness Approval" (ID: safi-wf07-handoff-readiness)
+n8n-1        | Activated workflow "WF08 - Staff Intake Form UI" (ID: safi-wf08-staff-intake-form)
+n8n-1        | 
+n8n-1        | Editor is now accessible via:
+n8n-1        | http://127.0.0.1:5680
