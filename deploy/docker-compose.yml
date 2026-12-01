@@ -1,0 +1,143 @@
+name: safi-onboarding
+
+services:
+  postgres:
+    image: postgres:16.6-alpine@sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      ONBOARDING_DB: ${ONBOARDING_DB}
+      ONBOARDING_DB_USER: ${ONBOARDING_DB_USER}
+      ONBOARDING_DB_PASSWORD: ${ONBOARDING_DB_PASSWORD}
+      N8N_DB: ${N8N_DB}
+      N8N_DB_USER: ${N8N_DB_USER}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD}
+      LISTMONK_DB: ${LISTMONK_DB}
+      LISTMONK_DB_USER: ${LISTMONK_DB_USER}
+      LISTMONK_DB_PASSWORD: ${LISTMONK_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - onboarding_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  listmonk:
+    image: listmonk/listmonk:v6.2.0@sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - "./listmonk --install --idempotent --yes --config='' && exec ./listmonk --config=''"
+    environment:
+      LISTMONK_app__address: 0.0.0.0:9000
+      LISTMONK_db__host: postgres
+      LISTMONK_db__port: 5432
+      LISTMONK_db__user: ${LISTMONK_DB_USER}
+      LISTMONK_db__password: ${LISTMONK_DB_PASSWORD}
+      LISTMONK_db__database: ${LISTMONK_DB}
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_ADMIN_USER: ${LISTMONK_ADMIN_USER}
+      LISTMONK_ADMIN_PASSWORD: ${LISTMONK_ADMIN_PASSWORD}
+      TZ: ${GENERIC_TIMEZONE:-UTC}
+    volumes:
+      - listmonk_uploads:/listmonk/uploads
+    networks:
+      - onboarding_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/health >/dev/null || wget -qO- http://localhost:9000/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  validator:
+    build:
+      context: ..
+      dockerfile: deploy/validator/Dockerfile
+    image: safi-onboarding-validator:1.1.0
+    restart: unless-stopped
+    environment:
+      VALIDATOR_PORT: 3001
+    networks:
+      - onboarding_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  n8n:
+    image: n8nio/n8n:1.82.3@sha256:311aa42efcf79d204475fed75b98a8b82a231901729fc38b4fce51f3159031e8
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      listmonk:
+        condition: service_healthy
+      validator:
+        condition: service_healthy
+    ports:
+      - "${N8N_BIND_HOST:-127.0.0.1}:${N8N_PORT:-5678}:5678"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${N8N_DB}
+      DB_POSTGRESDB_USER: ${N8N_DB_USER}
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD}
+      N8N_HOST: ${N8N_HOST}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${N8N_PUBLIC_URL}
+      N8N_EDITOR_BASE_URL: ${N8N_PUBLIC_URL}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_EXECUTIONS_DATA_PRUNE: "true"
+      N8N_EXECUTIONS_DATA_MAX_AGE: "336"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      STAFF_API_TOKEN: ${STAFF_API_TOKEN}
+      ALLOWED_TEST_RECIPIENTS: ${ALLOWED_TEST_RECIPIENTS}
+      SENDER_EMAIL: ${SENDER_EMAIL}
+      VALIDATOR_URL: ${VALIDATOR_URL:-http://validator:3001}
+      LISTMONK_INTERNAL_URL: ${LISTMONK_INTERNAL_URL:-http://listmonk:9000}
+      AI_API_URL: ${AI_API_URL}
+      AI_MODEL: ${AI_MODEL}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-20000}
+      REMINDER_COOLDOWN_SECONDS: ${REMINDER_COOLDOWN_SECONDS:-86400}
+      REMINDER_MAX_COUNT: ${REMINDER_MAX_COUNT:-3}
+      REMINDER_CRON: ${REMINDER_CRON:-*/1 * * * *}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ../n8n/workflows:/opt/safi/workflows:ro
+    networks:
+      - onboarding_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+volumes:
+  postgres_data:
+  listmonk_uploads:
+  n8n_data:
+
+networks:
+  onboarding_net:
+    driver: bridge

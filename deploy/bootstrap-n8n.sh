@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Idempotent n8n bootstrap:
+# 1. Configures owner user (no default credentials)
+# 2. Creates/updates the 5 required n8n credentials from .env (zero secrets in Git)
+# 3. Imports workflows from n8n/workflows/*.json and activates them
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENV_FILE="${ENV_FILE:-${REPO_ROOT}/.env}"
+COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
+
+[[ -f "${ENV_FILE}" ]] || { echo "[n8n-init][ERROR] Missing ${ENV_FILE}" >&2; exit 1; }
+# shellcheck source=load-env.sh
+source "${SCRIPT_DIR}/load-env.sh"
+load_env_file "${ENV_FILE}"
+
+dc() {
+  docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
+}
+
+TX_TOKEN="${LISTMONK_TX_API_TOKEN:-}"
+if [[ -z "${TX_TOKEN}" && -n "${LISTMONK_TOKEN_OUT:-}" && -f "${LISTMONK_TOKEN_OUT}" ]]; then
+  TX_TOKEN="$(cat "${LISTMONK_TOKEN_OUT}")"
+fi
+if [[ -z "${TX_TOKEN}" ]]; then
+  TX_TOKEN="$(dc exec -T postgres psql -qtA -U "${POSTGRES_ADMIN_USER}" -d "${ONBOARDING_DB}" -c "SELECT value FROM app_settings WHERE key = 'listmonk_tx_api_token' LIMIT 1;" 2>/dev/null | tr -d '[:space:]' || true)"
+fi
+
+AI_KEY_VAL="${AI_API_KEY:-UNCONFIGURED}"
+N8N_LOCAL_URL="http://127.0.0.1:${N8N_PORT:-5678}"
+
+# 1. Owner setup + login check via n8n REST API
+python3 - "${N8N_LOCAL_URL}" "${N8N_OWNER_EMAIL}" "${N8N_OWNER_FIRST_NAME:-SAFI}" "${N8N_OWNER_LAST_NAME:-Operator}" "${N8N_OWNER_PASSWORD}" <<'PY'
+import json, sys, urllib.request, urllib.error, http.cookiejar
+
+base, email, first, last, pw = sys.argv[1:6]
+cj = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+def post(path, payload):
+    req = urllib.request.Request(
+        base + path,
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST'
+    )
+    try:
+        with opener.open(req, timeout=15) as resp:
+            return resp.status, resp.read().decode('utf-8')
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode('utf-8')
+
+status, body = post('/rest/owner/setup', {
+    'email': email,
+    'firstName': first,
+    'lastName': last,
+    'password': pw
+})
+if status not in (200, 201, 400):
+    raise SystemExit(f"Unexpected /rest/owner/setup status {status}: {body}")
+
+l_status, l_body = post('/rest/login', {
+    'emailOrLdapLoginId': email,
+    'password': pw
+})
+if l_status != 200:
+    raise SystemExit(f"n8n owner login failed ({l_status}): {l_body}")
+print("[n8n-init] Owner setup/login verified.")
+PY
+
+# 2. Generate temporary credentials JSON from .env and import into n8n (never saved to repo)
+TMP_CREDS="$(mktemp)"
+trap 'rm -f "${TMP_CREDS}"' EXIT
+
+python3 - "${TMP_CREDS}" \
+  "${ONBOARDING_DB}" "${ONBOARDING_DB_USER}" "${ONBOARDING_DB_PASSWORD}" \
+  "${LISTMONK_TX_API_USER}" "${TX_TOKEN}" \
+  "${AI_KEY_VAL}" "${STAFF_API_TOKEN}" \
+  "${N8N_OWNER_EMAIL}" "${N8N_OWNER_PASSWORD}" <<'PY'
+import json, sys
+
+out_path, db_name, db_user, db_pass, lm_user, lm_token, ai_key, staff_token, owner_email, owner_pass = sys.argv[1:11]
+
+creds = [
+  {
+    "id": "safi-onboarding-postgres",
+    "name": "SAFI Onboarding Postgres",
+    "type": "postgres",
+    "data": {
+      "host": "postgres",
+      "port": 5432,
+      "database": db_name,
+      "user": db_user,
+      "password": db_pass,
+      "ssl": "disable",
+      "allowUnauthorizedCerts": False
+    }
+  },
+  {
+    "id": "safi-listmonk-tx-api",
+    "name": "Listmonk TX API",
+    "type": "httpHeaderAuth",
+    "data": {
+      "name": "Authorization",
+      "value": f"token {lm_user}:{lm_token}"
+    }
+  },
+  {
+    "id": "safi-ai-model-key",
+    "name": "SAFI AI Model Key",
+    "type": "httpHeaderAuth",
+    "data": {
+      "name": "Authorization",
+      "value": f"Bearer {ai_key}"
+    }
+  },
+  {
+    "id": "safi-staff-webhook-auth",
+    "name": "Staff Webhook Auth",
+    "type": "httpHeaderAuth",
+    "data": {
+      "name": "Authorization",
+      "value": f"Bearer {staff_token}"
+    }
+  },
+  {
+    "id": "safi-staff-basic-auth",
+    "name": "Staff Basic Auth",
+    "type": "httpBasicAuth",
+    "data": {
+      "user": owner_email,
+      "password": owner_pass
+    }
+  }
+]
+
+with open(out_path, 'w', encoding='utf-8') as f:
+    json.dump(creds, f)
+PY
+
+dc exec -T n8n sh -c 'cat > /tmp/safi_creds.json' < "${TMP_CREDS}"
+dc exec -T n8n sh -c 'n8n import:credentials --input=/tmp/safi_creds.json && rm -f /tmp/safi_creds.json'
+
+# 3. Import workflows if present and activate them
+if compgen -G "${REPO_ROOT}/n8n/workflows/*.json" >/dev/null; then
+  dc exec -T n8n n8n import:workflow --separate --input=/opt/safi/workflows
+  for wf in "${REPO_ROOT}"/n8n/workflows/*.json; do
+    wf_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "${wf}")"
+    dc exec -T n8n n8n update:workflow --id="${wf_id}" --active=true >/dev/null || true
+  done
+  dc restart n8n >/dev/null
+  for _ in $(seq 1 45); do
+    if dc exec -T n8n wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1; then
+      code="$(python3 -c "import urllib.request,urllib.error; req=urllib.request.Request('${N8N_LOCAL_URL}/webhook/safi/cases/status', headers={'Authorization':'Bearer ${STAFF_API_TOKEN}'}); 
+try: print(urllib.request.urlopen(req,timeout=3).status)
+except urllib.error.HTTPError as e: print(e.code)
+except Exception: print(0)")"
+      if [[ "${code}" == "200" ]]; then
+        break
+      fi
+    fi
+    sleep 2
+  done
+  echo "[n8n-init] Workflows imported and activated."
+else
+  echo "[n8n-init] No workflow JSON files found yet; skipping import."
+fi

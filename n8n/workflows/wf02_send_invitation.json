@@ -1,0 +1,348 @@
+{
+  "id": "safi-wf02-send-invitation",
+  "name": "WF02 - Send Staff-Approved Invitation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf02-webhook",
+      "name": "Invite Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "safi-wf02-invite-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi/cases/invite",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-staff-webhook-auth",
+          "name": "Staff Webhook Auth"
+        }
+      }
+    },
+    {
+      "id": "wf02-load-case",
+      "name": "Load Case And Template ID",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [440, 300],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT c.case_id, c.contact_reference, c.business_name, c.authorized_contact_flag, c.opt_out_flag, c.state, c.revision, c.next_action, (SELECT value::integer FROM app_settings WHERE key = 'listmonk_template_invitation_id') AS template_id FROM cases c WHERE c.case_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [ ($json.body ?? $json).case_id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-check-guard",
+      "name": "Evaluate Eligibility And Allowlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "jsCode": "const req = $('Invite Webhook').first().json.body ?? $('Invite Webhook').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nif (rows.length === 0) {\n  return [{ json: { gate: 'NOT_FOUND', httpStatus: 404, message: 'Case not found' } }];\n}\nconst c = rows[0];\nconst expectedRev = Number(req.expected_revision);\nif (!Number.isInteger(expectedRev) || expectedRev !== Number(c.revision)) {\n  return [{ json: { gate: 'STALE_REVISION', httpStatus: 409, actual_revision: c.revision, message: 'Stale revision' } }];\n}\nif (c.state !== 'NEW') {\n  return [{ json: { gate: 'INVALID_STATE', httpStatus: 409, state: c.state, message: `Invitation only valid in NEW state, got ${c.state}` } }];\n}\nif (!c.authorized_contact_flag || c.opt_out_flag) {\n  return [{ json: { gate: 'SUPPRESSED', httpStatus: 403, message: 'Recipient opted out or unauthorized' } }];\n}\nconst allowlist = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst recipient = String(c.contact_reference || '').trim().toLowerCase();\nif (!allowlist.includes(recipient)) {\n  return [{ json: {\n    gate: 'NOT_ALLOWLISTED',\n    httpStatus: 403,\n    case_id: c.case_id,\n    revision: c.revision,\n    actor: req.actor || 'staff-operator',\n    message: 'Recipient is outside ALLOWED_TEST_RECIPIENTS'\n  } }];\n}\nconst nextAction = req.next_action || 'Confirm Owner-funded AWS, billing/budget, and delegated IAM responsibilities';\nreturn [{ json: {\n  gate: 'ALLOW',\n  case_id: c.case_id,\n  revision: c.revision,\n  actor: req.actor || 'staff-operator',\n  recipient: c.contact_reference,\n  business_name: c.business_name,\n  template_id: Number(c.template_id),\n  next_action: nextAction,\n  notification_key: `${c.case_id}:invitation:INVITATION:1`\n} }];"
+      }
+    },
+    {
+      "id": "wf02-if-allow",
+      "name": "Gate Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [920, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-allow",
+              "leftValue": "={{ $json.gate }}",
+              "rightValue": "ALLOW",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf02-log-reject",
+      "name": "Log Allowlist Rejection If Needed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1160, 480],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) SELECT $1, 'RECIPIENT_REJECTED', $2, $3, 'REJECTED', jsonb_build_object('gate', $4) WHERE $4 = 'NOT_ALLOWLISTED';",
+        "options": {
+          "queryReplacement": "={{ [ $json.case_id || null, $json.actor || 'staff-operator', $json.revision || 0, $json.gate ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-respond-gate-err",
+      "name": "Respond Gate Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1400, 480],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $('Evaluate Eligibility And Allowlist').first().json.gate, message: $('Evaluate Eligibility And Allowlist').first().json.message } }}",
+        "options": { "responseCode": "={{ $('Evaluate Eligibility And Allowlist').first().json.httpStatus || 400 }}" }
+      }
+    },
+    {
+      "id": "wf02-claim",
+      "name": "Claim Notification Key",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1160, 200],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM onboarding_claim_notification($1, $2, 'INVITATION', 'invitation', 1, $3, $4);",
+        "options": {
+          "queryReplacement": "={{ [ $json.notification_key, $json.case_id, $json.template_id, $json.actor ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-if-claimed",
+      "name": "Claimed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1380, 200],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-claimed",
+              "leftValue": "={{ $json.out_status }}",
+              "rightValue": "CLAIMED",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf02-respond-claim-conflict",
+      "name": "Respond Claim Conflict",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1620, 340],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.out_status, notification_id: $json.out_notification_id, existing_state: $json.out_existing_state } }}",
+        "options": { "responseCode": 409 }
+      }
+    },
+    {
+      "id": "wf02-ensure-sub",
+      "name": "Ensure Listmonk Subscriber",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 120],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LISTMONK_INTERNAL_URL || 'http://listmonk:9000') + '/api/subscribers' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  email: $('Evaluate Eligibility And Allowlist').first().json.recipient,\n  name: $('Evaluate Eligibility And Allowlist').first().json.business_name,\n  status: 'enabled',\n  lists: []\n} }}",
+        "options": {
+          "timeout": 10000,
+          "response": { "response": { "fullResponse": true, "neverError": true } }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-listmonk-tx-api",
+          "name": "Listmonk TX API"
+        }
+      }
+    },
+    {
+      "id": "wf02-listmonk-tx",
+      "name": "Listmonk Send TX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1740, 120],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.LISTMONK_INTERNAL_URL || 'http://listmonk:9000') + '/api/tx' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  subscriber_email: $('Evaluate Eligibility And Allowlist').first().json.recipient,\n  subscriber_name: $('Evaluate Eligibility And Allowlist').first().json.business_name,\n  template_id: $('Evaluate Eligibility And Allowlist').first().json.template_id,\n  from_email: $env.SENDER_EMAIL,\n  data: {\n    case_id: $('Evaluate Eligibility And Allowlist').first().json.case_id,\n    business_name: $('Evaluate Eligibility And Allowlist').first().json.business_name,\n    next_action: $('Evaluate Eligibility And Allowlist').first().json.next_action\n  },\n  content_type: 'html'\n} }}",
+        "options": {
+          "timeout": 10000,
+          "response": { "response": { "fullResponse": true, "neverError": true } }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-listmonk-tx-api",
+          "name": "Listmonk TX API"
+        }
+      }
+    },
+    {
+      "id": "wf02-classify-tx",
+      "name": "Classify Delivery Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 120],
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst gate = $('Evaluate Eligibility And Allowlist').first().json;\nconst claim = $('Claim Notification Key').first().json;\nconst sc = resp.statusCode;\nconst hasErr = Boolean(resp.error) || !sc || sc >= 500;\n\nlet outcome = 'DELIVERY_UNKNOWN';\nif (!hasErr && sc >= 200 && sc < 300) {\n  outcome = 'SENT';\n} else if (!hasErr && sc >= 400 && sc < 500) {\n  outcome = 'FAILED_PRE_SEND';\n}\n\nconst cooldown = Number($env.REMINDER_COOLDOWN_SECONDS || 86400);\nconst dueAt = new Date(Date.now() + cooldown * 1000).toISOString();\n\nreturn [{\n  json: {\n    outcome,\n    statusCode: sc || null,\n    provider_meta: { statusCode: sc || null, accepted: outcome === 'SENT', err: resp.error ? String(resp.error.message || resp.error) : null },\n    notification_id: claim.out_notification_id,\n    case_id: gate.case_id,\n    expected_revision: gate.revision,\n    actor: gate.actor,\n    next_action: gate.next_action,\n    due_at: dueAt\n  }\n}];"
+      }
+    },
+    {
+      "id": "wf02-if-sent",
+      "name": "API Accepted Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2080, 120],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-sent",
+              "leftValue": "={{ $json.outcome }}",
+              "rightValue": "SENT",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf02-mark-sent",
+      "name": "Record SENT And Advance To INVITED",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2320, 40],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd_n AS (UPDATE notifications SET delivery_state = 'SENT', provider_response = $2::jsonb, updated_at = now() WHERE notification_id = $1::uuid RETURNING notification_id) SELECT * FROM onboarding_update_case($3, $4, $5, 'INVITED', $6, 'acknowledgements', $7::timestamptz, NULL, NULL, false, NULL, 'Staff-approved invitation dispatched via Listmonk');",
+        "options": {
+          "queryReplacement": "={{ [ $json.notification_id, JSON.stringify($json.provider_meta), $json.case_id, $json.expected_revision, $json.actor, $json.next_action, $json.due_at ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-respond-200",
+      "name": "Respond 200 Invited",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2560, 40],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'INVITED', delivery_state: 'SENT', case_id: $json.out_case_id, revision: $json.out_revision, notification_id: $('Classify Delivery Outcome').first().json.notification_id, evidence_record_id: $json.out_record_id } }}",
+        "options": { "responseCode": 200 }
+      }
+    },
+    {
+      "id": "wf02-mark-err",
+      "name": "Record Delivery Uncertainty Or Failure",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2320, 220],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd_n AS (UPDATE notifications SET delivery_state = $2, provider_response = $3::jsonb, updated_at = now() WHERE notification_id = $1::uuid RETURNING notification_id) INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($4, CASE WHEN $2 = 'DELIVERY_UNKNOWN' THEN 'DELIVERY_UNKNOWN_FLAGGED' ELSE 'INVITATION_PRE_SEND_FAILED' END, $5, $6, CASE WHEN $2 = 'DELIVERY_UNKNOWN' THEN 'DELIVERY_UNKNOWN' ELSE 'FAILED_SAFE' END, $3::jsonb) RETURNING record_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.notification_id, $json.outcome, JSON.stringify($json.provider_meta), $json.case_id, $json.actor, $json.expected_revision ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf02-respond-502",
+      "name": "Respond 502 Delivery Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2560, 220],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $('Classify Delivery Outcome').first().json.outcome, notification_id: $('Classify Delivery Outcome').first().json.notification_id, case_id: $('Classify Delivery Outcome').first().json.case_id, evidence_record_id: $json.record_id } }}",
+        "options": { "responseCode": 502 }
+      }
+    }
+  ],
+  "connections": {
+    "Invite Webhook": { "main": [[{ "node": "Load Case And Template ID", "type": "main", "index": 0 }]] },
+    "Load Case And Template ID": { "main": [[{ "node": "Evaluate Eligibility And Allowlist", "type": "main", "index": 0 }]] },
+    "Evaluate Eligibility And Allowlist": { "main": [[{ "node": "Gate Allowed?", "type": "main", "index": 0 }]] },
+    "Gate Allowed?": {
+      "main": [
+        [{ "node": "Claim Notification Key", "type": "main", "index": 0 }],
+        [{ "node": "Log Allowlist Rejection If Needed", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Allowlist Rejection If Needed": { "main": [[{ "node": "Respond Gate Error", "type": "main", "index": 0 }]] },
+    "Claim Notification Key": { "main": [[{ "node": "Claimed?", "type": "main", "index": 0 }]] },
+    "Claimed?": {
+      "main": [
+        [{ "node": "Ensure Listmonk Subscriber", "type": "main", "index": 0 }],
+        [{ "node": "Respond Claim Conflict", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ensure Listmonk Subscriber": { "main": [[{ "node": "Listmonk Send TX", "type": "main", "index": 0 }]] },
+    "Listmonk Send TX": { "main": [[{ "node": "Classify Delivery Outcome", "type": "main", "index": 0 }]] },
+    "Classify Delivery Outcome": { "main": [[{ "node": "API Accepted Send?", "type": "main", "index": 0 }]] },
+    "API Accepted Send?": {
+      "main": [
+        [{ "node": "Record SENT And Advance To INVITED", "type": "main", "index": 0 }],
+        [{ "node": "Record Delivery Uncertainty Or Failure", "type": "main", "index": 0 }]
+      ]
+    },
+    "Record SENT And Advance To INVITED": { "main": [[{ "node": "Respond 200 Invited", "type": "main", "index": 0 }]] },
+    "Record Delivery Uncertainty Or Failure": { "main": [[{ "node": "Respond 502 Delivery Error", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  }
+}

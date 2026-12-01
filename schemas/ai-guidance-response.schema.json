@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.local/schemas/ai-guidance-response.schema.json",
+  "title": "Structured AI Next-Step Guidance Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposed_next_step",
+    "explanation",
+    "suggested_checklist_keys",
+    "requires_staff_approval"
+  ],
+  "properties": {
+    "proposed_next_step": {
+      "type": "string",
+      "enum": [
+        "send_invitation",
+        "confirm_owner_funded_aws",
+        "confirm_billing_budget",
+        "confirm_delegated_iam",
+        "confirm_service_needs",
+        "define_next_technical_action",
+        "verify_all_and_prepare_handoff",
+        "await_customer_reply",
+        "staff_review_pending"
+      ]
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+    },
+    "suggested_checklist_keys": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "owner_funded_aws",
+          "billing_budget",
+          "delegated_iam",
+          "service_needs",
+          "next_technical_action"
+        ]
+      }
+    },
+    "requires_staff_approval": {
+      "const": true
+    }
+  }
+}

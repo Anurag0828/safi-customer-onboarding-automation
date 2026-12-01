@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.local/schemas/template.schema.json",
+  "title": "SAFI Root Customer Onboarding Template",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "identity",
+    "json_schema_ref",
+    "guests",
+    "directed_bindings",
+    "onboarding_checklist",
+    "communications",
+    "state_transitions",
+    "permissions",
+    "acceptance_tests"
+  ],
+  "properties": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_id", "version", "local_marker", "scope_note", "immutable"],
+      "properties": {
+        "template_id": { "type": "string", "pattern": "^local:template:[a-z0-9-]+$" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "local_marker": { "const": true },
+        "scope_note": { "type": "string", "minLength": 10 },
+        "immutable": { "const": true }
+      }
+    },
+    "json_schema_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draft", "intake_schema", "checklist_schema", "ai_response_schema"],
+      "properties": {
+        "draft": { "const": "https://json-schema.org/draft/2020-12/schema" },
+        "intake_schema": { "type": "string", "minLength": 1 },
+        "checklist_schema": { "type": "string", "minLength": 1 },
+        "ai_response_schema": { "type": "string", "minLength": 1 }
+      }
+    },
+    "guests": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["guest_id", "component", "role", "local_marker"],
+        "properties": {
+          "guest_id": { "type": "string", "pattern": "^local:guest:[a-z0-9-]+$" },
+          "component": { "type": "string", "enum": ["n8n", "listmonk", "postgres", "ai-model"] },
+          "role": { "type": "string", "minLength": 3 },
+          "local_marker": { "const": true }
+        }
+      }
+    },
+    "directed_bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["notation", "target_guid", "target_path", "source_guid", "source_path"],
+        "properties": {
+          "notation": { "type": "string", "minLength": 5 },
+          "target_guid": { "type": "string", "pattern": "^local:[a-z0-9:-]+$" },
+          "target_path": { "type": "string", "pattern": "^/[a-zA-Z0-9_/-]+$" },
+          "source_guid": { "type": "string", "pattern": "^local:[a-z0-9:-]+$" },
+          "source_path": { "type": "string", "pattern": "^/[a-zA-Z0-9_/-]+$" }
+        }
+      }
+    },
+    "onboarding_checklist": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "label", "required_for_handoff", "requires_staff_verification"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "owner_funded_aws",
+              "billing_budget",
+              "delegated_iam",
+              "service_needs",
+              "next_technical_action"
+            ]
+          },
+          "label": { "type": "string", "minLength": 3 },
+          "required_for_handoff": { "type": "boolean" },
+          "requires_staff_verification": { "const": true }
+        }
+      }
+    },
+    "communications": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "endpoint", "templates", "max_reminders_per_step", "default_cooldown_seconds", "auto_marketing_opt_in"],
+      "properties": {
+        "provider": { "const": "listmonk" },
+        "endpoint": { "const": "/api/tx" },
+        "templates": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["onboarding_invitation", "onboarding_reminder", "onboarding_handoff_ready"] },
+          "minItems": 3
+        },
+        "max_reminders_per_step": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "default_cooldown_seconds": { "type": "integer", "minimum": 1 },
+        "auto_marketing_opt_in": { "const": false }
+      }
+    },
+    "state_transitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["states", "initial_state", "terminal_states", "handoff_state"],
+      "properties": {
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "INVITED",
+              "IN_PROGRESS",
+              "AWAITING_CUSTOMER",
+              "AWAITING_SAFI",
+              "READY_FOR_TECHNICAL_HANDOFF",
+              "SUSPENDED",
+              "CANCELLED"
+            ]
+          },
+          "minItems": 8
+        },
+        "initial_state": { "const": "NEW" },
+        "terminal_states": { "type": "array", "items": { "type": "string" } },
+        "handoff_state": { "const": "READY_FOR_TECHNICAL_HANDOFF" }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["staff_only_operations", "ai_prohibited_operations", "customer_n8n_admin_access"],
+      "properties": {
+        "staff_only_operations": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "ai_prohibited_operations": { "type": "array", "items": { "type": "string" }, "minItems": 4 },
+        "customer_n8n_admin_access": { "const": false }
+      }
+    },
+    "acceptance_tests": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^A(0[1-9]|1[0-1])$" },
+      "minItems": 11
+    }
+  }
+}

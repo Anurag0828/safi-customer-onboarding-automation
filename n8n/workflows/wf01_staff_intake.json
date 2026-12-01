@@ -1,0 +1,204 @@
+{
+  "id": "safi-wf01-staff-intake",
+  "name": "WF01 - Staff Case Intake",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf01-webhook",
+      "name": "Staff Intake Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 220],
+      "webhookId": "safi-wf01-intake-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi/cases",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-staff-webhook-auth",
+          "name": "Staff Webhook Auth"
+        }
+      }
+    },
+    {
+      "id": "wf01-normalize",
+      "name": "Normalize Intake Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 320],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst raw = $input.first().json;\nconst body = raw.body ?? raw;\nconst isForm = body['Business Name'] !== undefined;\n\nlet payload;\nif (isForm) {\n  const needs = String(body['Selected Needs (comma-separated)'] || '')\n    .split(',').map(s => s.trim()).filter(Boolean);\n  const consent = String(body['Authorized Contact Consent']).toLowerCase() === 'true';\n  payload = {\n    case_id: `local-case-${crypto.randomUUID()}`,\n    idempotency_key: `form-${crypto.createHash('sha256').update(String(body['Contact Reference (Email)'] || '') + '|' + String(body['Business Name'] || '')).digest('hex').slice(0, 24)}`,\n    template_id: 'local:template:customer-onboarding',\n    template_version: '1.1.0',\n    contact_reference: String(body['Contact Reference (Email)'] || '').trim(),\n    business_name: String(body['Business Name'] || '').trim(),\n    authorized_contact_flag: consent,\n    selected_needs: needs,\n    next_action: String(body['Next Action'] || 'Send staff-approved onboarding invitation').trim(),\n    pending_step: 'invitation',\n    created_by: String(body['Staff Operator ID'] || 'staff-form-operator').trim()\n  };\n} else {\n  payload = {\n    ...body,\n    case_id: body.case_id || `local-case-${crypto.randomUUID()}`,\n    next_action: body.next_action || 'Send staff-approved onboarding invitation',\n    pending_step: body.pending_step || 'invitation',\n    created_by: body.created_by || 'staff-api-operator'\n  };\n}\n\nreturn [{ json: { payload } }];"
+      }
+    },
+    {
+      "id": "wf01-get-template",
+      "name": "Fetch Template Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 320],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.VALIDATOR_URL || 'http://validator:3001') + '/template' }}",
+        "options": {
+          "timeout": 5000,
+          "response": { "response": { "neverError": true } }
+        }
+      }
+    },
+    {
+      "id": "wf01-validate",
+      "name": "Validate Intake Schema",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 320],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.VALIDATOR_URL || 'http://validator:3001') + '/validate/case-intake' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Normalize Intake Payload').first().json.payload }}",
+        "options": {
+          "timeout": 5000,
+          "response": { "response": { "neverError": true } }
+        }
+      }
+    },
+    {
+      "id": "wf01-if-valid",
+      "name": "Schema Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1200, 320],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf01-respond-invalid",
+      "name": "Respond 400 Invalid Schema",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1460, 460],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'INVALID_SCHEMA', errors: $json.errors || [$json.error || 'Schema validation failed'] } }}",
+        "options": { "responseCode": 400 }
+      }
+    },
+    {
+      "id": "wf01-prep-sql",
+      "name": "Prepare Create Params",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 220],
+      "parameters": {
+        "jsCode": "const p = $('Normalize Intake Payload').first().json.payload;\nconst tpl = $('Fetch Template Digest').first().json;\nreturn [{\n  json: {\n    args: [\n      p.case_id,\n      p.idempotency_key,\n      p.template_id,\n      p.template_version,\n      tpl.digest,\n      p.contact_reference,\n      p.business_name,\n      p.authorized_contact_flag,\n      JSON.stringify(p.selected_needs),\n      p.next_action,\n      p.pending_step,\n      p.created_by\n    ]\n  }\n}];"
+      }
+    },
+    {
+      "id": "wf01-db-create",
+      "name": "Postgres Create Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1700, 220],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM onboarding_create_case($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12);",
+        "options": {
+          "queryReplacement": "={{ $json.args }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf01-if-created",
+      "name": "Case Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1940, 220],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-created",
+              "leftValue": "={{ $json.out_status }}",
+              "rightValue": "CREATED",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf01-respond-201",
+      "name": "Respond 201 Created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2200, 120],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.out_status, case_id: $json.out_case_id, revision: $json.out_revision, state: $json.out_state, evidence_record_id: $json.out_record_id } }}",
+        "options": { "responseCode": 201 }
+      }
+    },
+    {
+      "id": "wf01-respond-409",
+      "name": "Respond 409 Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2200, 320],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.out_status, case_id: $json.out_case_id, revision: $json.out_revision, state: $json.out_state } }}",
+        "options": { "responseCode": 409 }
+      }
+    }
+  ],
+  "connections": {
+    "Staff Intake Webhook": { "main": [[{ "node": "Normalize Intake Payload", "type": "main", "index": 0 }]] },
+    "Normalize Intake Payload": { "main": [[{ "node": "Fetch Template Digest", "type": "main", "index": 0 }]] },
+    "Fetch Template Digest": { "main": [[{ "node": "Validate Intake Schema", "type": "main", "index": 0 }]] },
+    "Validate Intake Schema": { "main": [[{ "node": "Schema Valid?", "type": "main", "index": 0 }]] },
+    "Schema Valid?": {
+      "main": [
+        [{ "node": "Prepare Create Params", "type": "main", "index": 0 }],
+        [{ "node": "Respond 400 Invalid Schema", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Create Params": { "main": [[{ "node": "Postgres Create Case", "type": "main", "index": 0 }]] },
+    "Postgres Create Case": { "main": [[{ "node": "Case Created?", "type": "main", "index": 0 }]] },
+    "Case Created?": {
+      "main": [
+        [{ "node": "Respond 201 Created", "type": "main", "index": 0 }],
+        [{ "node": "Respond 409 Duplicate", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  }
+}

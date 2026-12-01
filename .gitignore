@@ -1,0 +1,22 @@
+# Environment secrets (never commit .env)
+.env
+.env.local
+.env.*.local
+
+# Node dependencies
+node_modules/
+**/node_modules/
+
+# Backups and temporary runtime artifacts
+backups/
+*.sql.gz
+*.dump
+*.log
+tmp/
+.tmp/
+
+# OS / Office / SOW contract files (never push client SOW docs to public Git)
+.DS_Store
+Thumbs.db
+*.docx
+~$*.docx

@@ -1,0 +1,160 @@
+# SAFI AI-Assisted Customer Onboarding Automation (SOW 038 v1.1)
+
+A portable, self-hosted, staff-operated onboarding product built on **Docker Compose**, **n8n**, **Listmonk**, **PostgreSQL**, **JSON Schema Draft 2020-12 (Ajv)**, and **one real AI model call**, implementing **SOW 038 v1.1**.
+
+> **Environment Disclosure:** Developed and verified locally via Docker Compose on Linux (Ubuntu 24.04 / WSL2). **Not** tested on SAFI Cloud Desktop, SAFI Git, or AWS infrastructure. See [docs/DEPLOYMENT_HANDOVER.md](./docs/DEPLOYMENT_HANDOVER.md) for company deployment and re-verification instructions.
+
+---
+
+## Architecture Overview
+
+- **`postgres`** (`postgres:16.6-alpine`): Single PostgreSQL instance with separate databases and least-privilege roles (`onboarding` / `onboarding_app`, `n8n` / `n8n_role`, `listmonk` / `listmonk_role`). Internal network only.
+- **`listmonk`** (`listmonk/listmonk:v6.2.0`): Self-hosted transactional email sender (`/api/tx`) configured with fixed templates and real SMTP. Internal network only (no public port).
+- **`validator`** (Node 22.14 + Ajv Draft 2020-12): Stateless internal schema & directed-binding validation service. **Not a second orchestrator.**
+- **`n8n`** (`n8nio/n8n:1.82.3`): Sole workflow orchestrator and authenticated staff operator surface (native n8n Forms + authenticated API webhooks + reminder scheduler).
+
+---
+
+## Repository Layout
+
+- `docs/` — [PRD.md](./docs/PRD.md), [PLAN.md](./docs/PLAN.md), [DEPLOYMENT_HANDOVER.md](./docs/DEPLOYMENT_HANDOVER.md)
+- `template/` — Immutable Root Customer Onboarding Template & validated/invalid example payloads
+- `schemas/` — Unmodified JSON Schema Draft 2020-12 schemas
+- `db/` — Role/DB initialization (`db/init/`) and ordered idempotent SQL migrations (`db/migrations/`)
+- `listmonk/` — Listmonk bootstrap script (`init-listmonk.sh`) and fixed transactional HTML templates
+- `n8n/` — Exported workflows (`n8n/workflows/*.json`, zero secrets) and [CREDENTIALS_GUIDE.md](./n8n/CREDENTIALS_GUIDE.md)
+- `deploy/` — `docker-compose.yml`, `preflight.sh`, `start.sh`, `stop.sh`, `migrate.sh`, `bootstrap-n8n.sh`, `backup.sh`, `restore.sh`, `purge-test-contacts.sh`, and `validator/`
+- `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N04`
+- `acceptance/` — Blank SAFI operator templates: [SAFI_DRILL.md](./acceptance/SAFI_DRILL.md) and [END_USER_ACCEPTANCE.md](./acceptance/END_USER_ACCEPTANCE.md)
+- `evidence/` — Redacted test execution evidence
+- `release-manifest.json` — Pinned image tags/digests, template digest, workflow hashes, and Git SHA
+- `AI_LOG.md` — Contemporaneous AI-first development log
+
+---
+
+## 1. Install & Configure
+
+### Prerequisites (Linux / Docker Host)
+- Docker Engine & Docker Compose plugin (`docker compose version`)
+- `bash`, `python3` (or `nc`), `git`, `openssl`, `curl`, `node` (v22+ for running `tests/`)
+
+### Configure `.env`
+```bash
+cp .env.example .env
+# Edit .env and set strong passwords, SMTP credentials (e.g., Gmail App Password),
+# ALLOWED_TEST_RECIPIENTS, STAFF_API_TOKEN, N8N_ENCRYPTION_KEY, and AI_API_KEY.
+```
+Never commit `.env`. Every variable is documented in [.env.example](./.env.example).
+
+---
+
+## 2. Start
+
+Run preflight validation, bring up the healthy stack, apply idempotent migrations, bootstrap Listmonk, and import/activate n8n workflows and credentials:
+
+```bash
+./deploy/preflight.sh
+./deploy/start.sh
+```
+
+Access the authenticated staff n8n UI at `N8N_PUBLIC_URL` (default `http://127.0.0.1:5678`) using `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`.  
+For manual credential setup or rotation in n8n, see [n8n/CREDENTIALS_GUIDE.md](./n8n/CREDENTIALS_GUIDE.md).
+
+---
+
+## 3. Stop
+
+Stop containers while preserving named persistent volumes (`postgres_data`, `listmonk_uploads`, `n8n_data`):
+
+```bash
+./deploy/stop.sh
+```
+
+---
+
+## 4. Run Automated Tests (`A01–A10` + `N01–N04`)
+
+Run the full live & negative test suite against the running stack with one command:
+
+```bash
+./tests/run-all.sh
+```
+
+- Uses real PostgreSQL, real n8n workflows, real Listmonk `/api/tx`, real SMTP (if configured), and real AI API calls (`AI_API_KEY`).
+- Any test whose external secret (`AI_API_KEY` or real SMTP mailbox verification) is absent is recorded honestly as `BLOCKED`—never mocked.
+- Redacted results are written to `evidence/`.
+
+---
+
+## 5. TLS Reverse Proxy Guidance (Production / Company Deployment)
+
+Do **not** expose n8n directly on plain HTTP to untrusted networks. Bind `N8N_BIND_HOST=127.0.0.1` in `.env` and terminate TLS at a reverse proxy (Nginx, Caddy, or Traefik) in front of `127.0.0.1:${N8N_PORT}`:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name onboarding.yourcompany.com;
+    # ssl_certificate / ssl_certificate_key configured per your PKI
+
+    location / {
+        proxy_pass http://127.0.0.1:5678;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+```
+Update `N8N_PROTOCOL=https`, `N8N_HOST=onboarding.yourcompany.com`, and `N8N_PUBLIC_URL=https://onboarding.yourcompany.com` in `.env`. Keep `postgres` (`5432`), `listmonk` (`9000`), and `validator` (`3001`) internal-only.
+
+---
+
+## 6. Upgrade Procedure
+
+1. Update pinned image tag **and** `sha256` digest in `deploy/docker-compose.yml` and `release-manifest.json` (never use `latest`).
+2. Back up PostgreSQL first (`./deploy/backup.sh`).
+3. Pull and recreate containers: `./deploy/start.sh` (runs `./deploy/migrate.sh` idempotently).
+4. Re-run `./tests/run-all.sh` and update `release-manifest.json` hashes/Git SHA.
+
+---
+
+## 7. Backup & Restore (PostgreSQL)
+
+- **Backup all databases (`onboarding`, `n8n`, `listmonk`):**
+  ```bash
+  ./deploy/backup.sh
+  # Outputs backups/safi-onboarding-YYYYMMDDTHHMMSSZ.sql.gz
+  ```
+- **Restore from backup:**
+  ```bash
+  ./deploy/restore.sh backups/safi-onboarding-YYYYMMDDTHHMMSSZ.sql.gz
+  ```
+
+---
+
+## 8. Reset Test Data & 30-Day Contact Deletion Rule
+
+- **Delete/anonymize expired test contact PII (> `TEST_CONTACT_RETENTION_DAYS`, default 30 days):**
+  ```bash
+  ./deploy/purge-test-contacts.sh
+  ```
+- **Purge all test contact PII immediately after SAFI acceptance:**
+  ```bash
+  ./deploy/purge-test-contacts.sh --all-after-acceptance
+  ```
+- **Full clean-environment reset (destroys all Docker volumes and data):**
+  ```bash
+  docker compose --env-file .env -f deploy/docker-compose.yml down -v
+  ```
+
+---
+
+## 9. Troubleshooting & Recovery After Crash
+
+1. **Preflight fails:** Check missing variables or `CHANGE_ME_*` placeholders in `.env`, and verify outbound TCP connectivity to `SMTP_HOST:SMTP_PORT` and `AI_API_URL`.
+2. **Container unhealthy:** Inspect logs with `docker compose --env-file .env -f deploy/docker-compose.yml logs -f <service>`.
+3. **Crash / Restart recovery:** Case state and pending steps live in PostgreSQL (`cases`, `notifications`, `case_evidence`), **not** n8n memory. After restarting (`./deploy/start.sh`), query/resume any case directly by `case_id`.
+4. **`DELIVERY_UNKNOWN` notification lock:** If Listmonk timed out after dispatch, the step is intentionally locked against automatic resend. Inspect the recipient mailbox and Listmonk logs, then reconcile explicitly in PostgreSQL/n8n (`DELIVERED_VERIFIED` or `FAILED_PRE_SEND` via new sequence) before attempting any new send.
+5. **Append-only evidence corrections:** Never edit `case_evidence`. Submit an update with `is_correction: true` and `earlier_record_id` set to the original `record_id`.

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SAFI Onboarding Invitation</title></head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <h2>Welcome to SAFI Customer Onboarding</h2>
+  <p>Hello {{ .Subscriber.Name }},</p>
+  <p>A SAFI onboarding case has been opened for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>).</p>
+  <p><strong>Current Step:</strong> {{ .Tx.Data.next_action }}</p>
+  <p>To continue your onboarding, please review and reply to your SAFI onboarding representative confirming:</p>
+  <ul>
+    <li>Your understanding of Owner-funded AWS account setup and billing/budget responsibility</li>
+    <li>Delegated IAM access rules</li>
+    <li>Your selected service needs</li>
+  </ul>
+  <p><em>Note: You have not been added to any marketing mailing list. Reply directly to SAFI staff if you wish to opt out of onboarding notices.</em></p>
+</body>
+</html>

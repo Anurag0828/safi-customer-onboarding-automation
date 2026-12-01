@@ -1,0 +1,53 @@
+{
+  "product": "SAFI Customer Onboarding Automation",
+  "sow": "SOW 038 v1.1",
+  "release_version": "1.1.0",
+  "pinned_at_utc": "2026-11-30T18:48:00Z",
+  "environment_scope": "Local Docker Compose on Linux (Ubuntu 24.04 WSL2); company developer re-deploys on target Linux/SAFI host",
+  "images": {
+    "postgres": {
+      "tag": "postgres:16.6-alpine",
+      "digest": "sha256:1d04b9ba1d4996401f2552b51beda8187f175c0645c091e4781134fc9c9a3eef"
+    },
+    "listmonk": {
+      "tag": "listmonk/listmonk:v6.2.0",
+      "digest": "sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286"
+    },
+    "n8n": {
+      "tag": "n8nio/n8n:1.82.3",
+      "digest": "sha256:311aa42efcf79d204475fed75b98a8b82a231901729fc38b4fce51f3159031e8"
+    },
+    "node_validator_base": {
+      "tag": "node:22.14.0-alpine",
+      "digest": "sha256:9bef0ef1e268f60627da9ba7d7605e8831d5b56ad07487d24d1aa386336d1944"
+    }
+  },
+  "runtime_versions": {
+    "json_schema_draft": "https://json-schema.org/draft/2020-12/schema",
+    "ajv": "8.17.1",
+    "ajv_formats": "3.0.1",
+    "node": "22.14.0-alpine",
+    "docker_compose": "v5.8.0",
+    "docker_engine": "29.10.0"
+  },
+  "template": {
+    "template_id": "local:template:customer-onboarding",
+    "version": "1.1.0",
+    "local_marker": true,
+    "path": "template/customer-onboarding.template.json",
+    "digest_sha256": "e48c70f52c788e3d402ba619917433deeeca46eff70e58438fb3418ed009bb54",
+    "file_sha256": "e5e58db54cd5ff82eedd7b675edc1c92984312664b8333d4e52a3fae37fdb61b"
+  },
+  "workflows": {
+    "wf01_staff_intake.json": "cc907fab9faa578c9d2db49d5fd494dbe85f5f3a2385bddcac95bd1848082004",
+    "wf02_send_invitation.json": "07231d38d3e8e823dc1ff0293e5bff5cfaf049399529d31175410b94c2588118",
+    "wf03_case_status_and_update.json": "6a649a13b6e410bc695d33ae2f62290f9b5e73fc2b3cab0d3ae8460642921eb2",
+    "wf04_ai_guidance.json": "4a0f18c9a39ae58659128f8c7a5dcc4c399ca745a9bb64d695b3515055e3463f",
+    "wf05_reminder_scheduler.json": "4b9a0008cee473e24b7743a3fdce59afbac227947b70e66d44c884bdb6f37fbd",
+    "wf06_suspend_resume_cancel.json": "6db29a7a21ecdb2438377cd2862eac98ea1c9e678849875c6b12b5371a43e69f",
+    "wf07_handoff_readiness.json": "4ddcb203bdd8ab458e49d71a87fcb1e58d138caf29cb0e51b70db4ae5722b964",
+    "wf08_staff_intake_form.json": "ac2fefb35a433ced42337ab23293726f56297aa6afece966b817275cedaab710"
+  },
+  "git_sha": "5c6b0a6e54d16ffad73033aaa405c05bc4d2b7ab",
+  "git_tag": "v1.1.0"
+}

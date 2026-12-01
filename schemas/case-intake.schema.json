@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.local/schemas/case-intake.schema.json",
+  "title": "Customer Onboarding Case Intake",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "idempotency_key",
+    "template_id",
+    "template_version",
+    "contact_reference",
+    "business_name",
+    "authorized_contact_flag",
+    "selected_needs"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^local-case-[a-zA-Z0-9-]+$"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9._:-]+$"
+    },
+    "template_id": {
+      "const": "local:template:customer-onboarding"
+    },
+    "template_version": {
+      "const": "1.1.0"
+    },
+    "contact_reference": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "business_name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 150
+    },
+    "authorized_contact_flag": {
+      "const": true
+    },
+    "selected_needs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "safi-office-base",
+          "aws-account-setup",
+          "billing-budget-alerts",
+          "delegated-iam-access",
+          "transactional-email-guidance"
+        ]
+      }
+    },
+    "next_action": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "pending_step": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "maxLength": 64
+    },
+    "created_by": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "case_id": "invalid-prefix-case",
+  "idempotency_key": "short",
+  "template_id": "local:template:customer-onboarding",
+  "template_version": "1.1.0",
+  "contact_reference": "not-an-email",
+  "business_name": "X",
+  "authorized_contact_flag": false,
+  "selected_needs": ["unsupported-need"],
+  "unexpected_extra_field": "should-fail-additionalProperties"
+}

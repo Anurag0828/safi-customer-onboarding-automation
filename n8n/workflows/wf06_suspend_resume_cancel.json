@@ -1,0 +1,121 @@
+{
+  "id": "safi-wf06-suspend-resume-cancel",
+  "name": "WF06 - Suspend, Resume, or Cancel Case",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf06-webhook",
+      "name": "Control Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 260],
+      "webhookId": "safi-wf06-control-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi/cases/control",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-staff-webhook-auth",
+          "name": "Staff Webhook Auth"
+        }
+      }
+    },
+    {
+      "id": "wf06-map",
+      "name": "Validate Control Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 260],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body ?? $input.first().json;\nconst map = { SUSPEND: 'SUSPENDED', RESUME: 'RESUME', CANCEL: 'CANCELLED' };\nconst target = map[String(b.action || '').toUpperCase()];\nif (!b.case_id || !Number.isInteger(Number(b.expected_revision)) || !target) {\n  return [{ json: { valid: false, message: 'case_id, expected_revision, and action (SUSPEND|RESUME|CANCEL) are required' } }];\n}\nreturn [{ json: {\n  valid: true,\n  case_id: b.case_id,\n  expected_revision: Number(b.expected_revision),\n  actor: b.actor || 'staff-operator',\n  target_state: target,\n  reason: b.reason || `Staff executed ${b.action}`\n} }];"
+      }
+    },
+    {
+      "id": "wf06-if-valid",
+      "name": "Control Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [680, 260],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-c-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf06-respond-400",
+      "name": "Respond 400 Invalid Control",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [920, 400],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'INVALID_REQUEST', message: $json.message } }}",
+        "options": { "responseCode": 400 }
+      }
+    },
+    {
+      "id": "wf06-db",
+      "name": "Postgres Control Transition",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [920, 180],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM onboarding_update_case($1, $2, $3, $4, NULL, NULL, NULL, NULL, NULL, false, NULL, $5);",
+        "options": {
+          "queryReplacement": "={{ [ $json.case_id, $json.expected_revision, $json.actor, $json.target_state, $json.reason ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf06-respond",
+      "name": "Respond Control Outcome",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1160, 180],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: $json.out_status, case_id: $json.out_case_id, revision: $json.out_revision, state: $json.out_state, evidence_record_id: $json.out_record_id } }}",
+        "options": {
+          "responseCode": "={{ $json.out_status === 'UPDATED' ? 200 : ($json.out_status === 'NOT_FOUND' ? 404 : 409) }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Control Webhook": { "main": [[{ "node": "Validate Control Action", "type": "main", "index": 0 }]] },
+    "Validate Control Action": { "main": [[{ "node": "Control Input Valid?", "type": "main", "index": 0 }]] },
+    "Control Input Valid?": {
+      "main": [
+        [{ "node": "Postgres Control Transition", "type": "main", "index": 0 }],
+        [{ "node": "Respond 400 Invalid Control", "type": "main", "index": 0 }]
+      ]
+    },
+    "Postgres Control Transition": { "main": [[{ "node": "Respond Control Outcome", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  }
+}

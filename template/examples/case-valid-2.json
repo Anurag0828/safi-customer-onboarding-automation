@@ -1,0 +1,16 @@
+{
+  "case_id": "local-case-example-002",
+  "idempotency_key": "intake-example-case-002",
+  "template_id": "local:template:customer-onboarding",
+  "template_version": "1.1.0",
+  "contact_reference": "owner2@example.com",
+  "business_name": "Northstar Test Foods Inc",
+  "authorized_contact_flag": true,
+  "selected_needs": [
+    "safi-office-base",
+    "delegated-iam-access"
+  ],
+  "next_action": "Await staff review and invitation",
+  "pending_step": "invitation",
+  "created_by": "staff-operator-1"
+}

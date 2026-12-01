@@ -1,0 +1,17 @@
+{
+  "case_id": "local-case-example-001",
+  "idempotency_key": "intake-example-case-001",
+  "template_id": "local:template:customer-onboarding",
+  "template_version": "1.1.0",
+  "contact_reference": "owner1@example.com",
+  "business_name": "Acme Test Logistics Ltd",
+  "authorized_contact_flag": true,
+  "selected_needs": [
+    "safi-office-base",
+    "aws-account-setup",
+    "billing-budget-alerts"
+  ],
+  "next_action": "Send staff-approved onboarding invitation",
+  "pending_step": "invitation",
+  "created_by": "staff-operator-1"
+}

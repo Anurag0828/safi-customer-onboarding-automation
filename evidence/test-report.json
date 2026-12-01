@@ -1,0 +1,130 @@
+{
+  "generated_at_utc": "2026-11-30T21:22:17.796Z",
+  "environment_disclosure": "Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.",
+  "git_sha": "5c6b0a6e54d16ffad73033aaa405c05bc4d2b7ab",
+  "results": [
+    {
+      "id": "A01",
+      "status": "PASS",
+      "expected": "All services healthy and manifest digests/workflow hashes match",
+      "observed": "postgres, listmonk, validator, n8n healthy; template & workflow SHA-256 digests match manifest",
+      "evidence": {
+        "template_digest": "e48c70f52c788e3d402ba619917433deeeca46eff70e58438fb3418ed009bb54"
+      }
+    },
+    {
+      "id": "A02",
+      "status": "PASS",
+      "expected": "Two cases created; invalid JSON, duplicate idempotency_key, and unauthenticated call rejected",
+      "observed": "Created local-case-a-a0c77bea & local-case-b-a0c77bea; rejected unauth (403), invalid JSON (400), duplicate (409)",
+      "evidence": {
+        "caseA": "local-case-a-a0c77bea",
+        "caseB": "local-case-b-a0c77bea"
+      }
+    },
+    {
+      "id": "A03",
+      "status": "PASS",
+      "expected": "Real Listmonk invitation sent via configured SMTP, unapproved recipient rejected (403), acknowledgement recorded (confirm inbox receipt manually per SOW 5.3)",
+      "observed": "Sent invitation 6e4759d2-80a7-426d-a5c6-3ca7d394ee94; unapproved rejected (403); Case A state IN_PROGRESS rev 3",
+      "evidence": {
+        "notification_id": "6e4759d2-80a7-426d-a5c6-3ca7d394ee94",
+        "revision": 3
+      }
+    },
+    {
+      "id": "A04",
+      "status": "PASS",
+      "expected": "Real AI guidance proposed valid step without advancing state; staff confirmed",
+      "observed": "AI proposed 'confirm_billing_budget'; state stayed unchanged until staff update rev 4",
+      "evidence": {
+        "evidence_record_id": "d94e5404-8986-4fe4-a23f-6d10d8a72948"
+      }
+    },
+    {
+      "id": "A05",
+      "status": "PASS",
+      "expected": "Case state and evidence persist after n8n restart with no duplicate invitation",
+      "observed": "Restarted n8n; local-case-a-a0c77bea persisted at AWAITING_CUSTOMER rev 5 with 1 invitation",
+      "evidence": {
+        "revision": 5
+      }
+    },
+    {
+      "id": "A06",
+      "status": "PASS",
+      "expected": "Stale revision rejected (409), correction appended with earlier_record_id, UPDATE/DELETE blocked",
+      "observed": "Rejected stale rev; correction appended (4f9aeb9a-14a6-4a89-90cf-d954e41d86c9); DB blocked UPDATE/DELETE",
+      "evidence": {
+        "correction_record_id": "4f9aeb9a-14a6-4a89-90cf-d954e41d86c9"
+      }
+    },
+    {
+      "id": "A07",
+      "status": "PASS",
+      "expected": "Reminder dispatched via configured SMTP and replay of same notification_key blocked (confirm inbox receipt manually per SOW 5.3)",
+      "observed": "Sent reminder eff3f708-2e35-42db-9976-1a63ab655349; replay returned ALREADY_CLAIMED",
+      "evidence": {
+        "notification_id": "eff3f708-2e35-42db-9976-1a63ab655349"
+      }
+    },
+    {
+      "id": "A08",
+      "status": "PASS",
+      "expected": "Suspended/opted-out cases send nothing; ambiguous timeout flags DELIVERY_UNKNOWN and blocks auto-resend; zero secret leaks",
+      "observed": "Verified suppression for SUSPENDED and opt_out_flag=true; paused Listmonk triggered DELIVERY_UNKNOWN and blocked retry (BLOCKED_DELIVERY_UNKNOWN); zero secrets in evidence",
+      "evidence": {}
+    },
+    {
+      "id": "A09",
+      "status": "PASS",
+      "expected": "Handoff succeeds only after verified checklist; premature handoff refused",
+      "observed": "Case A transitioned to READY_FOR_TECHNICAL_HANDOFF (rev 8); premature handoff on Case B refused (409 HANDOFF_GATES_INCOMPLETE)",
+      "evidence": {
+        "caseA_rev": 8
+      }
+    },
+    {
+      "id": "N01",
+      "status": "PASS",
+      "expected": "Cyclic, unauthorized, and credential directed bindings rejected",
+      "observed": "Validator rejected invalid directed bindings with 4 error(s)",
+      "evidence": {}
+    },
+    {
+      "id": "N02",
+      "status": "PASS",
+      "expected": "SQL injection/invalid intake rejected and cases table intact",
+      "observed": "Rejected invalid payload (400); cases table row count intact (26)",
+      "evidence": {}
+    },
+    {
+      "id": "N03",
+      "status": "PASS",
+      "expected": "Cancelled case cannot be resumed",
+      "observed": "Resume on cancelled local-case-b-a0c77bea rejected (409 TERMINAL_CANCELLED)",
+      "evidence": {}
+    },
+    {
+      "id": "N04",
+      "status": "PASS",
+      "expected": "Reminder sequence beyond max 3 is suppressed",
+      "observed": "4th reminder attempt on local-case-cap-a0c77bea returned SUPPRESSED_OVER_LIMIT",
+      "evidence": {}
+    },
+    {
+      "id": "A10",
+      "status": "PASS",
+      "expected": "Backup/restore roundtrip, docs, AI_LOG.md, and 4 extra negative tests verified",
+      "observed": "Backup & restore verified (local-case-a-a0c77bea preserved); AI_LOG.md, manifest, and N01-N04 verified",
+      "evidence": {}
+    },
+    {
+      "id": "A11",
+      "status": "PENDING_SAFI_INDEPENDENT_DRILL",
+      "expected": "Independent SAFI operator runs live drill within 30 minutes",
+      "observed": "Rehearsed internally via automated A01-A10 flow; A11 belongs solely to SAFI.",
+      "evidence": {}
+    }
+  ]
+}

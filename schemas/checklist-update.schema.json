@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.local/schemas/checklist-update.schema.json",
+  "title": "Customer Onboarding Checklist & State Update",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "expected_revision", "idempotency_key", "actor"],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^local-case-[a-zA-Z0-9-]+$"
+    },
+    "expected_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "target_state": {
+      "type": "string",
+      "enum": [
+        "INVITED",
+        "IN_PROGRESS",
+        "AWAITING_CUSTOMER",
+        "AWAITING_SAFI",
+        "READY_FOR_TECHNICAL_HANDOFF",
+        "SUSPENDED",
+        "CANCELLED"
+      ]
+    },
+    "next_action": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "pending_step": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "maxLength": 64
+    },
+    "due_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "opt_out_flag": {
+      "type": "boolean"
+    },
+    "is_correction": {
+      "type": "boolean"
+    },
+    "earlier_record_id": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "checklist_patch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "owner_funded_aws": { "$ref": "#/$defs/ackItem" },
+        "billing_budget": { "$ref": "#/$defs/ackItem" },
+        "delegated_iam": { "$ref": "#/$defs/ackItem" },
+        "service_needs": { "$ref": "#/$defs/ackItem" },
+        "next_technical_action": { "$ref": "#/$defs/nextActionItem" }
+      }
+    }
+  },
+  "$defs": {
+    "ackItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "acknowledged": { "type": "boolean" },
+        "verified_by_staff": { "type": "boolean" },
+        "evidence_ref": { "type": ["string", "null"], "maxLength": 300 }
+      }
+    },
+    "nextActionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defined": { "type": "boolean" },
+        "verified_by_staff": { "type": "boolean" },
+        "summary": { "type": ["string", "null"], "maxLength": 300 }
+      }
+    }
+  }
+}

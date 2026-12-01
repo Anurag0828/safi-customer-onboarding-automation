@@ -1,0 +1,152 @@
+{
+  "identity": {
+    "template_id": "local:template:customer-onboarding",
+    "version": "1.1.0",
+    "local_marker": true,
+    "scope_note": "Local template identifier for SOW 038 v1.1; central SAFI Registry GUID issuance is deferred per SOW Section 5.1.",
+    "immutable": true
+  },
+  "json_schema_ref": {
+    "draft": "https://json-schema.org/draft/2020-12/schema",
+    "intake_schema": "schemas/case-intake.schema.json",
+    "checklist_schema": "schemas/checklist-update.schema.json",
+    "ai_response_schema": "schemas/ai-guidance-response.schema.json"
+  },
+  "guests": [
+    {
+      "guest_id": "local:guest:n8n",
+      "component": "n8n",
+      "role": "Sole workflow orchestrator and authenticated staff operator surface",
+      "local_marker": true
+    },
+    {
+      "guest_id": "local:guest:listmonk",
+      "component": "listmonk",
+      "role": "Self-hosted transactional communications via REST /api/tx",
+      "local_marker": true
+    },
+    {
+      "guest_id": "local:guest:postgres",
+      "component": "postgres",
+      "role": "Transactional case state, notifications, and append-only evidence store",
+      "local_marker": true
+    },
+    {
+      "guest_id": "local:guest:ai-model",
+      "component": "ai-model",
+      "role": "Single non-sensitive next-step guidance model call",
+      "local_marker": true
+    }
+  ],
+  "directed_bindings": [
+    {
+      "notation": "local:case/communications/provider <- local:guest:listmonk/api/tx",
+      "target_guid": "local:case",
+      "target_path": "/communications/provider",
+      "source_guid": "local:guest:listmonk",
+      "source_path": "/api/tx"
+    },
+    {
+      "notation": "local:case/persistence/engine <- local:guest:postgres/db/onboarding",
+      "target_guid": "local:case",
+      "target_path": "/persistence/engine",
+      "source_guid": "local:guest:postgres",
+      "source_path": "/db/onboarding"
+    },
+    {
+      "notation": "local:case/ai/guidance_model <- local:guest:ai-model/chat/completions",
+      "target_guid": "local:case",
+      "target_path": "/ai/guidance_model",
+      "source_guid": "local:guest:ai-model",
+      "source_path": "/chat/completions"
+    },
+    {
+      "notation": "local:case/orchestration/engine <- local:guest:n8n/workflows/onboarding",
+      "target_guid": "local:case",
+      "target_path": "/orchestration/engine",
+      "source_guid": "local:guest:n8n",
+      "source_path": "/workflows/onboarding"
+    }
+  ],
+  "onboarding_checklist": [
+    {
+      "key": "owner_funded_aws",
+      "label": "Customer acknowledges Owner-funded AWS account responsibility",
+      "required_for_handoff": true,
+      "requires_staff_verification": true
+    },
+    {
+      "key": "billing_budget",
+      "label": "Customer acknowledges AWS billing and budget alert responsibilities",
+      "required_for_handoff": true,
+      "requires_staff_verification": true
+    },
+    {
+      "key": "delegated_iam",
+      "label": "Customer acknowledges delegated IAM access setup rules",
+      "required_for_handoff": true,
+      "requires_staff_verification": true
+    },
+    {
+      "key": "service_needs",
+      "label": "Customer selected service needs confirmed",
+      "required_for_handoff": true,
+      "requires_staff_verification": true
+    },
+    {
+      "key": "next_technical_action",
+      "label": "Next technical onboarding action defined and verified by SAFI staff",
+      "required_for_handoff": true,
+      "requires_staff_verification": true
+    }
+  ],
+  "communications": {
+    "provider": "listmonk",
+    "endpoint": "/api/tx",
+    "templates": [
+      "onboarding_invitation",
+      "onboarding_reminder",
+      "onboarding_handoff_ready"
+    ],
+    "max_reminders_per_step": 3,
+    "default_cooldown_seconds": 86400,
+    "auto_marketing_opt_in": false
+  },
+  "state_transitions": {
+    "states": [
+      "NEW",
+      "INVITED",
+      "IN_PROGRESS",
+      "AWAITING_CUSTOMER",
+      "AWAITING_SAFI",
+      "READY_FOR_TECHNICAL_HANDOFF",
+      "SUSPENDED",
+      "CANCELLED"
+    ],
+    "initial_state": "NEW",
+    "terminal_states": ["READY_FOR_TECHNICAL_HANDOFF", "CANCELLED"],
+    "handoff_state": "READY_FOR_TECHNICAL_HANDOFF"
+  },
+  "permissions": {
+    "staff_only_operations": [
+      "create_case",
+      "send_invitation",
+      "update_checklist",
+      "invoke_ai_guidance",
+      "suspend_case",
+      "resume_case",
+      "cancel_case",
+      "approve_handoff_readiness"
+    ],
+    "ai_prohibited_operations": [
+      "send_email",
+      "advance_state",
+      "approve_handoff_readiness",
+      "access_credentials_or_pii"
+    ],
+    "customer_n8n_admin_access": false
+  },
+  "acceptance_tests": [
+    "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09", "A10", "A11"
+  ]
+}

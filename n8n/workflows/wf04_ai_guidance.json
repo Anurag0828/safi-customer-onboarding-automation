@@ -1,0 +1,285 @@
+{
+  "id": "safi-wf04-ai-guidance",
+  "name": "WF04 - AI Next-Step Guidance (Non-Sensitive)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "wf04-webhook",
+      "name": "AI Guidance Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 280],
+      "webhookId": "safi-wf04-ai-guidance-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi/cases/ai-guidance",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-staff-webhook-auth",
+          "name": "Staff Webhook Auth"
+        }
+      }
+    },
+    {
+      "id": "wf04-load-case",
+      "name": "Load Sanitized Case Subset",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [440, 280],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT case_id, state, revision, pending_step, next_action, selected_needs, checklist FROM cases WHERE case_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [ ($json.body ?? $json).case_id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf04-build-prompt",
+      "name": "Build Non-Sensitive Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 280],
+      "parameters": {
+        "jsCode": "const req = $('AI Guidance Webhook').first().json.body ?? $('AI Guidance Webhook').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nif (rows.length === 0) {\n  return [{ json: { found: false, case_id: req.case_id } }];\n}\nconst c = rows[0];\n// Strip all evidence_ref strings or freeform notes to guarantee zero PII/secrets leave to the LLM\nconst sanitizedChecklist = {};\nfor (const [k, v] of Object.entries(c.checklist || {})) {\n  sanitizedChecklist[k] = {\n    acknowledged: Boolean(v.acknowledged),\n    defined: Boolean(v.defined),\n    verified_by_staff: Boolean(v.verified_by_staff)\n  };\n}\nconst sanitizedContext = {\n  case_id: c.case_id,\n  state: c.state,\n  pending_step: c.pending_step,\n  next_action: c.next_action,\n  selected_needs: c.selected_needs,\n  checklist: sanitizedChecklist\n};\nconst systemPrompt = [\n  'You are SAFI Onboarding Guidance Assistant for SAFI staff.',\n  'Return ONLY a single JSON object matching these exact fields:',\n  '{',\n  '  \"proposed_next_step\": one of [\"send_invitation\",\"confirm_owner_funded_aws\",\"confirm_billing_budget\",\"confirm_delegated_iam\",\"confirm_service_needs\",\"define_next_technical_action\",\"verify_all_and_prepare_handoff\",\"await_customer_reply\",\"staff_review_pending\"],',\n  '  \"explanation\": \"plain-English explanation for SAFI staff (10-1000 chars)\",',\n  '  \"suggested_checklist_keys\": array subset of [\"owner_funded_aws\",\"billing_budget\",\"delegated_iam\",\"service_needs\",\"next_technical_action\"],',\n  '  \"requires_staff_approval\": true',\n  '}',\n  'Do not include markdown fences or extra keys.'\n].join('\\n');\n\nreturn [{\n  json: {\n    found: true,\n    case_id: c.case_id,\n    revision: c.revision,\n    actor: req.actor || 'staff-operator',\n    sanitizedContext,\n    llmBody: {\n      model: $env.AI_MODEL,\n      temperature: 0.1,\n      messages: [\n        { role: 'system', content: systemPrompt },\n        { role: 'user', content: JSON.stringify(sanitizedContext) }\n      ]\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "wf04-if-found",
+      "name": "Case Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [900, 280],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-found",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf04-respond-404",
+      "name": "Respond 404",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1140, 440],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'NOT_FOUND', case_id: $json.case_id } }}",
+        "options": { "responseCode": 404 }
+      }
+    },
+    {
+      "id": "wf04-call-llm",
+      "name": "Invoke Real AI Model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 200],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AI_API_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.llmBody }}",
+        "options": {
+          "timeout": "={{ Number($env.AI_TIMEOUT_MS || 20000) }}",
+          "response": { "response": { "fullResponse": true, "neverError": true } }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "safi-ai-model-key",
+          "name": "SAFI AI Model Key"
+        }
+      }
+    },
+    {
+      "id": "wf04-parse-llm",
+      "name": "Extract AI JSON Safely",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1380, 200],
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst ctx = $('Build Non-Sensitive Prompt').first().json;\nif (resp.error || !resp.statusCode || resp.statusCode < 200 || resp.statusCode >= 300) {\n  return [{ json: { parseOk: false, reason: `AI HTTP error (${resp.statusCode || resp.error?.message || 'network'})`, raw: null, ctx } }];\n}\ntry {\n  let content = resp.body?.choices?.[0]?.message?.content;\n  if (typeof content !== 'string') {\n    return [{ json: { parseOk: false, reason: 'Missing choices[0].message.content', raw: null, ctx } }];\n  }\n  content = content.trim().replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();\n  const parsed = JSON.parse(content);\n  return [{ json: { parseOk: true, parsed, ctx } }];\n} catch (err) {\n  return [{ json: { parseOk: false, reason: `AI returned invalid JSON: ${err.message}`, raw: null, ctx } }];\n}"
+      }
+    },
+    {
+      "id": "wf04-if-parsed",
+      "name": "JSON Parsed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1600, 200],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-parsed",
+              "leftValue": "={{ $json.parseOk }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf04-validate-ai",
+      "name": "Validate AI Output Schema",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1820, 120],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.VALIDATOR_URL || 'http://validator:3001') + '/validate/ai-guidance' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.parsed }}",
+        "options": {
+          "timeout": 5000,
+          "response": { "response": { "neverError": true } }
+        }
+      }
+    },
+    {
+      "id": "wf04-if-schema-ok",
+      "name": "AI Schema Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2040, 120],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-ai-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf04-record-ok",
+      "name": "Record AI Proposal Evidence",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2280, 40],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($1, 'AI_GUIDANCE', $2, $3, 'SUCCESS', $4::jsonb) RETURNING record_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Non-Sensitive Prompt').first().json.case_id, $('Build Non-Sensitive Prompt').first().json.actor, $('Build Non-Sensitive Prompt').first().json.revision, JSON.stringify({ model: $env.AI_MODEL, proposal: $('Extract AI JSON Safely').first().json.parsed, state_changed: false }) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf04-respond-200",
+      "name": "Respond 200 Proposed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2520, 40],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'PROPOSED', case_id: $('Build Non-Sensitive Prompt').first().json.case_id, guidance: $('Extract AI JSON Safely').first().json.parsed, state_changed: false, requires_staff_approval: true, evidence_record_id: $json.record_id } }}",
+        "options": { "responseCode": 200 }
+      }
+    },
+    {
+      "id": "wf04-record-fail",
+      "name": "Record Fail-Safe Evidence",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2280, 280],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO case_evidence (case_id, operation, actor, revision, result, details) VALUES ($1, 'AI_GUIDANCE', $2, $3, 'FAILED_SAFE', $4::jsonb) RETURNING record_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Non-Sensitive Prompt').first().json.case_id, $('Build Non-Sensitive Prompt').first().json.actor, $('Build Non-Sensitive Prompt').first().json.revision, JSON.stringify({ model: $env.AI_MODEL, reason: $('Extract AI JSON Safely').first().json.reason || 'AI schema validation failed', state_changed: false }) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "safi-onboarding-postgres",
+          "name": "SAFI Onboarding Postgres"
+        }
+      }
+    },
+    {
+      "id": "wf04-respond-502",
+      "name": "Respond 502 Fail-Safe",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2520, 280],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'AI_FAILED_SAFE', case_id: $('Build Non-Sensitive Prompt').first().json.case_id, state_changed: false, reason: $('Extract AI JSON Safely').first().json.reason || 'AI output failed schema validation', evidence_record_id: $json.record_id } }}",
+        "options": { "responseCode": 502 }
+      }
+    }
+  ],
+  "connections": {
+    "AI Guidance Webhook": { "main": [[{ "node": "Load Sanitized Case Subset", "type": "main", "index": 0 }]] },
+    "Load Sanitized Case Subset": { "main": [[{ "node": "Build Non-Sensitive Prompt", "type": "main", "index": 0 }]] },
+    "Build Non-Sensitive Prompt": { "main": [[{ "node": "Case Found?", "type": "main", "index": 0 }]] },
+    "Case Found?": {
+      "main": [
+        [{ "node": "Invoke Real AI Model", "type": "main", "index": 0 }],
+        [{ "node": "Respond 404", "type": "main", "index": 0 }]
+      ]
+    },
+    "Invoke Real AI Model": { "main": [[{ "node": "Extract AI JSON Safely", "type": "main", "index": 0 }]] },
+    "Extract AI JSON Safely": { "main": [[{ "node": "JSON Parsed?", "type": "main", "index": 0 }]] },
+    "JSON Parsed?": {
+      "main": [
+        [{ "node": "Validate AI Output Schema", "type": "main", "index": 0 }],
+        [{ "node": "Record Fail-Safe Evidence", "type": "main", "index": 0 }]
+      ]
+    },
+    "Validate AI Output Schema": { "main": [[{ "node": "AI Schema Valid?", "type": "main", "index": 0 }]] },
+    "AI Schema Valid?": {
+      "main": [
+        [{ "node": "Record AI Proposal Evidence", "type": "main", "index": 0 }],
+        [{ "node": "Record Fail-Safe Evidence", "type": "main", "index": 0 }]
+      ]
+    },
+    "Record AI Proposal Evidence": { "main": [[{ "node": "Respond 200 Proposed", "type": "main", "index": 0 }]] },
+    "Record Fail-Safe Evidence": { "main": [[{ "node": "Respond 502 Fail-Safe", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  }
+}

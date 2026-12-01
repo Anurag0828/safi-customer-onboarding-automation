@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safi.local/schemas/directed-bindings.schema.json",
+  "title": "SAFI Directed Bindings Metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bindings", "allowed_guests"],
+  "properties": {
+    "allowed_guests": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^local:[a-z0-9:-]+$" }
+    },
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target_guid", "target_path", "source_guid", "source_path"],
+        "properties": {
+          "notation": { "type": "string" },
+          "target_guid": { "type": "string", "pattern": "^local:[a-z0-9:-]+$" },
+          "target_path": { "type": "string", "pattern": "^/[a-zA-Z0-9_/-]+$" },
+          "source_guid": { "type": "string", "pattern": "^local:[a-z0-9:-]+$" },
+          "source_path": { "type": "string", "pattern": "^/[a-zA-Z0-9_/-]+$" }
+        }
+      }
+    }
+  }
+}
