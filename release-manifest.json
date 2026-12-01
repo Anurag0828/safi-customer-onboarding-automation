@@ -52,6 +52,6 @@
     "wf07_handoff_readiness.json": "4ddcb203bdd8ab458e49d71a87fcb1e58d138caf29cb0e51b70db4ae5722b964",
     "wf08_staff_intake_form.json": "63a61b2ed1ba8e3dd6abe3bcfeae7301536235e63cafecb462e7a8756e599ad5"
   },
-  "git_sha": "PENDING_RELEASE_FREEZE",
+  "git_sha": "16f2bbef6439d69b5c27bc1c94e0d64db0f99898",
   "git_tag": "v1.3.0"
 }
