@@ -203,7 +203,7 @@ function renderCaseDetail() {
         </div>
         ${
           n.delivery_state === 'SENT' || n.delivery_state === 'DELIVERY_UNKNOWN'
-            ? `<button class="btn small secondary rec-open-btn" data-notif="${esc(n.notification_id)}">${
+            ? `<button class="btn small secondary rec-open-btn" data-notif="${esc(n.notification_id)}" data-state="${esc(n.delivery_state)}">${
                 n.delivery_state === 'DELIVERY_UNKNOWN' ? 'Reconcile Timeout' : 'Verify Mailbox Receipt'
               }</button>`
             : ''
@@ -212,7 +212,7 @@ function renderCaseDetail() {
       )
       .join('');
     notifWrap.querySelectorAll('.rec-open-btn').forEach((btn) => {
-      btn.addEventListener('click', () => openReconcileModal(c.case_id, btn.dataset.notif));
+      btn.addEventListener('click', () => openReconcileModal(c.case_id, btn.dataset.notif, btn.dataset.state));
     });
   }
 
@@ -401,10 +401,14 @@ function renderOverviewTab() {
     <table><thead><tr><th>ID</th><th>Verdict</th><th>Expected</th><th>Observed</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-function openReconcileModal(caseId, notifId) {
+function openReconcileModal(caseId, notifId, currentState = 'DELIVERY_UNKNOWN') {
   document.getElementById('rec-case-id').value = caseId;
   document.getElementById('rec-notif-id').value = notifId;
   document.getElementById('rec-evidence-ref').value = '';
+  const sel = document.getElementById('rec-resolution');
+  const failOpt = sel.querySelector('option[value="FAILED_PRE_SEND"]');
+  if (failOpt) failOpt.disabled = currentState !== 'DELIVERY_UNKNOWN';
+  sel.value = 'DELIVERED_VERIFIED';
   document.getElementById('reconcile-modal').classList.remove('hidden');
 }
 
