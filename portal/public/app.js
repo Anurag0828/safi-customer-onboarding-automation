@@ -32,14 +32,45 @@ function toast(msg, isError = false) {
 }
 
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-    ...opts
-  });
+  let requestBody = opts.body;
+  let idempotencyFingerprint = null;
+  const isPost = String(opts.method || 'GET').toUpperCase() === 'POST';
+  const needsIdempotency = isPost && (
+    url === '/api/cases' || /^\/api\/cases\/[^/]+\/(?:update|control|handoff)(?:\?|$)/.test(url)
+  );
+  if (needsIdempotency) {
+    let parsedBody = {};
+    try { parsedBody = JSON.parse(requestBody || '{}'); } catch { parsedBody = {}; }
+    if (!parsedBody.idempotency_key) {
+      const input = `${url}\n${JSON.stringify(parsedBody)}`;
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      idempotencyFingerprint = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+      const pending = JSON.parse(sessionStorage.getItem('safi.pending-idempotency') || '{}');
+      parsedBody.idempotency_key = pending[idempotencyFingerprint] || `portal-${crypto.randomUUID()}`;
+      pending[idempotencyFingerprint] = parsedBody.idempotency_key;
+      sessionStorage.setItem('safi.pending-idempotency', JSON.stringify(pending));
+      requestBody = JSON.stringify(parsedBody);
+    }
+  }
+  let res;
+  try {
+    res = await fetch(url, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      ...opts,
+      body: requestBody
+    });
+  } catch (err) {
+    return { ok: false, status: 0, json: { status: 'NETWORK_ERROR', message: 'The service could not be reached. Retry the same action; its request key is kept for a safe retry.' } };
+  }
   const text = await res.text();
   let json = {};
   try { json = JSON.parse(text); } catch { json = { raw: text }; }
+  if (idempotencyFingerprint && res.ok) {
+    const pending = JSON.parse(sessionStorage.getItem('safi.pending-idempotency') || '{}');
+    delete pending[idempotencyFingerprint];
+    sessionStorage.setItem('safi.pending-idempotency', JSON.stringify(pending));
+  }
   return { ok: res.ok, status: res.status, json };
 }
 
@@ -69,6 +100,13 @@ async function loadOverview() {
   if (allowed[0] && !document.getElementById('create-email').value) {
     document.getElementById('create-email').value = allowed[0];
   }
+  const aiConfigured = Boolean(r.json.config?.ai_configured);
+  document.getElementById('assistant-status').textContent = aiConfigured
+    ? `Connected to ${r.json.config.ai_model}; advice never changes a case by itself.`
+    : 'AI endpoint is not configured; case management remains available.';
+  document.getElementById('btn-wf04-proposal').disabled = !aiConfigured;
+  document.getElementById('chat-input').disabled = !aiConfigured;
+  document.querySelector('#chat-form button[type="submit"]').disabled = !aiConfigured;
   renderOverviewTab();
 }
 
@@ -113,6 +151,11 @@ function renderCaseList() {
       String(v || '').toLowerCase().includes(filter)
     );
   });
+  const terminal = ['CANCELLED', 'READY_FOR_TECHNICAL_HANDOFF'];
+  document.getElementById('metric-open').textContent = state.cases.filter((c) => !terminal.includes(c.state)).length;
+  document.getElementById('metric-customer').textContent = state.cases.filter((c) => c.state === 'AWAITING_CUSTOMER').length;
+  document.getElementById('metric-review').textContent = state.cases.filter((c) => c.state === 'AWAITING_SAFI').length;
+  document.getElementById('metric-ready').textContent = state.cases.filter((c) => c.state === 'READY_FOR_TECHNICAL_HANDOFF').length;
   if (filtered.length === 0) {
     wrap.innerHTML = '<div class="muted small" style="padding:12px;">No matching cases.</div>';
     return;
@@ -143,6 +186,7 @@ function renderCaseDetail() {
   if (!c) {
     document.getElementById('no-case-selected').classList.remove('hidden');
     document.getElementById('case-detail-content').classList.add('hidden');
+    document.getElementById('btn-wf04-proposal').disabled = true;
     return;
   }
   document.getElementById('no-case-selected').classList.add('hidden');
@@ -160,10 +204,9 @@ function renderCaseDetail() {
   document.getElementById('detail-next-action').textContent = c.next_action || '-';
 
   // Lifecycle stepper
-  const stages = ['NEW', 'INVITED', 'IN_PROGRESS', 'AWAITING_SAFI', 'READY_FOR_TECHNICAL_HANDOFF'];
-  const effectiveIdx = stages.indexOf(
-    c.state === 'AWAITING_CUSTOMER' ? 'IN_PROGRESS' : c.state
-  );
+  const stages = ['NEW', 'INVITED', 'IN_PROGRESS', 'AWAITING_CUSTOMER', 'AWAITING_SAFI', 'READY_FOR_TECHNICAL_HANDOFF'];
+  const displayState = c.state === 'SUSPENDED' ? c.suspended_from_state : c.state;
+  const effectiveIdx = stages.indexOf(displayState);
   document.getElementById('lifecycle-stepper').innerHTML = stages
     .map((st, idx) => {
       let cls = 'step-box';
@@ -177,23 +220,29 @@ function renderCaseDetail() {
   const terminal = c.state === 'CANCELLED' || c.state === 'READY_FOR_TECHNICAL_HANDOFF';
   const locked = terminal || c.state === 'SUSPENDED';
   document.getElementById('btn-send-invite').disabled = c.state !== 'NEW';
-  document.getElementById('btn-run-reminder').disabled = terminal;
-  document.getElementById('btn-suspend-resume').textContent = c.state === 'SUSPENDED' ? 'Resume Case (WF06)' : 'Suspend Case (WF06)';
+  const reminderReason = reminderEligibilityReason(c);
+  const reminderButton = document.getElementById('btn-run-reminder');
+  reminderButton.disabled = Boolean(reminderReason);
+  reminderButton.title = reminderReason || 'Run the due reminder for this eligible case.';
+  document.getElementById('btn-suspend-resume').textContent = c.state === 'SUSPENDED' ? 'Resume case' : 'Suspend case';
   document.getElementById('btn-suspend-resume').disabled = terminal;
   document.getElementById('btn-cancel-case').disabled = terminal;
-  document.getElementById('btn-approve-handoff').disabled = locked;
+  const handoffReady = c.state === 'AWAITING_SAFI' && allChecklistReady(c);
+  const handoffButton = document.getElementById('btn-approve-handoff');
+  handoffButton.disabled = locked || !handoffReady;
+  handoffButton.title = handoffReady
+    ? 'Record staff approval and complete the handoff milestone.'
+    : c.state !== 'AWAITING_SAFI'
+      ? 'Move the case to Staff review before approving handoff.'
+      : 'Verify all five checklist gates before approving handoff.';
   document.getElementById('btn-save-checklist').disabled = locked;
   document.getElementById('btn-toggle-optout').disabled = terminal;
-  document.getElementById('btn-wf04-proposal').disabled = locked;
+  document.getElementById('btn-wf04-proposal').disabled = locked || !state.overview?.config?.ai_configured;
+  document.getElementById('btn-toggle-optout').textContent = c.opt_out_flag ? 'Re-enable emails' : 'Stop emails';
 
   const remPill = document.getElementById('detail-reminder-status');
-  if (['INVITED', 'AWAITING_CUSTOMER'].includes(c.state) && !c.opt_out_flag) {
-    remPill.textContent = 'Auto-Reminders: ACTIVE';
-    remPill.className = 'badge INVITED';
-  } else {
-    remPill.textContent = `Auto-Reminders: STOPPED (${c.opt_out_flag ? 'opt-out' : c.state})`;
-    remPill.className = 'badge neutral';
-  }
+  remPill.textContent = reminderReason ? `Reminders unavailable · ${reminderReason}` : 'Reminder is due';
+  remPill.className = `badge ${reminderReason ? 'neutral' : 'INVITED'}`;
 
   document.getElementById('update-pending-step').value = c.pending_step || 'aws_readiness';
   document.getElementById('update-next-action').value = c.next_action || '';
@@ -289,6 +338,32 @@ function allChecklistReady(c) {
   });
   const nta = c.checklist.next_technical_action || {};
   return gatesOk && Boolean(nta.defined) && Boolean(nta.verified_by_staff) && Boolean(String(nta.summary || '').trim());
+}
+
+function reminderEligibilityReason(c) {
+  if (!['INVITED', 'AWAITING_CUSTOMER'].includes(c.state)) {
+    return c.state === 'IN_PROGRESS' ? 'not sent during active staff work' : `case is ${c.state}`;
+  }
+  if (!c.authorized_contact_flag || c.opt_out_flag) return 'contact is not eligible';
+  const notifications = c.notifications || [];
+  if (notifications.some((n) => n.pending_step === c.pending_step && n.delivery_state === 'DELIVERY_UNKNOWN')) {
+    return 'delivery needs staff reconciliation';
+  }
+  const activeStates = ['CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN'];
+  const reminders = notifications.filter((n) => n.purpose === 'REMINDER' && n.pending_step === c.pending_step && activeStates.includes(n.delivery_state));
+  const max = Number(state.overview?.config?.reminder_max_count || 3);
+  if (reminders.length >= max) return 'reminder limit reached';
+  if (!c.due_at) return 'no due date is set';
+  const due = new Date(c.due_at);
+  if (Number.isNaN(due.getTime())) return 'due date is invalid';
+  if (due.getTime() > Date.now()) return `scheduled for ${due.toLocaleString()}`;
+  const cooldown = Number(state.overview?.config?.reminder_cooldown_seconds || 86400);
+  const latest = reminders.reduce((found, item) => {
+    const at = new Date(item.created_at);
+    return !Number.isNaN(at.getTime()) && (!found || at > found) ? at : found;
+  }, null);
+  if (latest && Date.now() - latest.getTime() < cooldown * 1000) return 'cooldown is active';
+  return '';
 }
 
 function disablePreviousChatActions(activeBtn = null, doneLabel = null) {
@@ -393,6 +468,15 @@ async function sendChatPrompt(text) {
         await runWf04Proposal();
       }
     };
+  } else if (type === 'MARK_IN_PROGRESS' && state.selectedCase?.state === 'INVITED') {
+    btnCfg = {
+      label: 'Record progress before starting work',
+      onClick: () => {
+        document.getElementById('update-target-state').value = '__AUTO__';
+        document.getElementById('checklist-grid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        toast('Record an acknowledgement with evidence or advance the pending step, then save progress.');
+      }
+    };
   } else if ((type === 'ADVANCE_AWAITING_SAFI' || type === 'MARK_IN_PROGRESS') && state.selectedCase) {
     const target = type === 'ADVANCE_AWAITING_SAFI' ? 'AWAITING_SAFI' : 'IN_PROGRESS';
     btnCfg = {
@@ -436,7 +520,7 @@ async function sendChatPrompt(text) {
         );
       }
     };
-  } else if (type === 'APPROVE_HANDOFF' && state.selectedCase) {
+  } else if (type === 'APPROVE_HANDOFF' && state.selectedCase?.state === 'AWAITING_SAFI' && allChecklistReady(state.selectedCase)) {
     btnCfg = {
       label: label || 'Approve Technical Handoff (WF07)',
       onClick: async (btn) => {
@@ -582,7 +666,7 @@ function wireEvents() {
         business_name: document.getElementById('create-business').value,
         contact_reference: document.getElementById('create-email').value,
         authorized_contact_flag: document.getElementById('create-consent').checked,
-        selected_needs: document.getElementById('create-needs').value,
+        selected_needs: Array.from(document.getElementById('create-needs').selectedOptions).map((option) => option.value),
         next_action: document.getElementById('create-next-action').value
       })
     });
@@ -729,6 +813,18 @@ function wireEvents() {
     } else if (ts) {
       body.target_state = ts;
     }
+    if (state.selectedCase.state === 'INVITED' && ['IN_PROGRESS', 'AWAITING_CUSTOMER', 'AWAITING_SAFI'].includes(body.target_state)) {
+      const hasNewAcknowledgement = Object.entries(patch).some(([key, item]) => {
+        const label = CHECKLIST_LABELS[key];
+        const wasAcknowledged = Boolean(state.selectedCase.checklist?.[key]?.acknowledged);
+        return label.boolKey === 'acknowledged' && item.acknowledged && !wasAcknowledged && String(item.evidence_ref || '').trim();
+      });
+      const stepAdvanced = body.pending_step !== state.selectedCase.pending_step
+        || (body.next_action && body.next_action !== state.selectedCase.next_action);
+      if (!hasNewAcknowledgement && !stepAdvanced) {
+        return toast('Record a customer acknowledgement with its evidence, or move the pending step / next action forward before starting work.', true);
+      }
+    }
     const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
       method: 'POST',
       body: JSON.stringify(body)
@@ -814,20 +910,24 @@ function wireEvents() {
         outEl.textContent = `HTTP ${jump.status}\n${JSON.stringify(jump.json, null, 2)}`;
         await loadCases(true);
       } else if (g === 'handoff') {
-        let targetId = state.selectedCaseId;
-        let targetRev = state.selectedCase?.revision || 1;
-        const canUseSelected = state.selectedCase && ['IN_PROGRESS', 'AWAITING_SAFI'].includes(state.selectedCase.state) && !allChecklistReady(state.selectedCase);
-        if (!canUseSelected) {
-          const incompleteExisting = state.cases.find((c) => ['IN_PROGRESS', 'AWAITING_SAFI'].includes(c.state) && c.case_id !== targetId);
-          if (incompleteExisting) {
-            const stRes = await api(`/api/cases/${encodeURIComponent(incompleteExisting.case_id)}`);
+        let targetId = null;
+        let targetRev = null;
+        const selectedForReview = state.selectedCase?.state === 'AWAITING_SAFI' && !allChecklistReady(state.selectedCase);
+        if (selectedForReview) {
+          targetId = state.selectedCase.case_id;
+          targetRev = state.selectedCase.revision;
+        }
+        if (!targetId) {
+          const reviewCase = state.cases.find((c) => c.state === 'AWAITING_SAFI' && c.case_id !== state.selectedCaseId);
+          if (reviewCase) {
+            const stRes = await api(`/api/cases/${encodeURIComponent(reviewCase.case_id)}`);
             if (stRes.ok && stRes.json.case && !allChecklistReady(stRes.json.case)) {
               targetId = stRes.json.case.case_id;
               targetRev = stRes.json.case.revision;
             }
           }
         }
-        if (!canUseSelected && (!targetId || !['IN_PROGRESS', 'AWAITING_SAFI'].includes((state.cases.find((c) => c.case_id === targetId) || {}).state || ''))) {
+        if (!targetId) {
           const c = await api('/api/cases', {
             method: 'POST',
             body: JSON.stringify({
@@ -837,16 +937,29 @@ function wireEvents() {
               selected_needs: ['safi-office-base']
             })
           });
+          if (!c.ok) { outEl.textContent = JSON.stringify(c.json, null, 2); return; }
           const inv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/invite`, {
             method: 'POST',
             body: JSON.stringify({ expected_revision: 1 })
           });
+          if (!inv.ok) { outEl.textContent = JSON.stringify(inv.json, null, 2); return; }
           const mv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
             method: 'POST',
-            body: JSON.stringify({ expected_revision: inv.json.revision || 2, target_state: 'IN_PROGRESS' })
+            body: JSON.stringify({
+              expected_revision: inv.json.revision || 2,
+              target_state: 'IN_PROGRESS',
+              pending_step: 'aws_readiness',
+              next_action: 'Record the first customer progress update'
+            })
           });
+          if (!mv.ok) { outEl.textContent = JSON.stringify(mv.json, null, 2); return; }
+          const review = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
+            method: 'POST',
+            body: JSON.stringify({ expected_revision: mv.json.revision, target_state: 'AWAITING_SAFI' })
+          });
+          if (!review.ok) { outEl.textContent = JSON.stringify(review.json, null, 2); return; }
           targetId = c.json.case_id;
-          targetRev = mv.json.revision || 3;
+          targetRev = review.json.revision;
           await loadCases(true);
         }
         const r = await api(`/api/cases/${encodeURIComponent(targetId)}/handoff`, {

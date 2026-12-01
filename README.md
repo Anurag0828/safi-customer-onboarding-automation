@@ -97,9 +97,18 @@ Run the full live & negative test suite against the running stack with one comma
 3. **Check Status (`wf03`):** `GET ${N8N_PUBLIC_URL}/webhook/safi/cases/status?case_id=<uuid>`.
 4. **Update Checklist / State / Mailbox Receipt (`wf03`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/update` with `expected_revision`, `idempotency_key`, optional `checklist_patch`, `receipt_notification_id` + `receipt_evidence_ref`, or `opt_out_flag`.
 5. **AI Next-Step Guidance (`wf04`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/ai-guidance` (read-only guidance stored in `case_evidence`; never auto-advances `cases.state`).
-6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default); skips cases whose `due_at` is in the future, within cooldown, opted out, or at `REMINDER_MAX_COUNT` (`3`). Staff can also request a due-reminder check with `POST ${N8N_PUBLIC_URL}/webhook/safi/reminders/run`.
+6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default). A reminder is sent only when `due_at` is set and reached, the contact is eligible, and the case is `INVITED` or `AWAITING_CUSTOMER`. Cases in `IN_PROGRESS` never receive reminders. Cooldown and the three-reminder cap still apply. Staff can request a check with `POST ${N8N_PUBLIC_URL}/webhook/safi/reminders/run`; ineligible calls are suppressed by the workflow and by the database claim procedure.
 7. **Reconcile Notification (`wf02`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/notifications/reconcile` with `{"case_id":"<id>","notification_id":"<uuid>","resolution":"DELIVERED_VERIFIED|FAILED_PRE_SEND","actor":"<staff-id>","reason":"<note>","evidence_ref":"<mailbox-msg-id>"}` (clears `DELIVERY_UNKNOWN` or records verified delivery after mailbox inspection).
 8. **Pause / Resume / Cancel (`wf06`) & Handoff Package (`wf07`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/control` and `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/handoff` (requires all 4 acknowledgements with non-empty `evidence_ref` + non-empty `next_technical_action.summary`).
+
+### Portal integration contract
+
+- Authenticated case creation, case updates, suspend/resume/cancel, and handoff requests must include an `idempotency_key` of at least 8 characters. Generate one key for each logical request and reuse it unchanged after a timeout or uncertain network result. A new key means a new request.
+- The browser staff workspace creates and reuses a key for an exact pending action. Other developers integrating through the portal API should implement the same retry behavior themselves.
+- Reusing a case idempotency key prevents a duplicate case; two intentionally distinct onboarding cases may have the same business name or contact.
+- Moving an invited case into active work requires an initial customer acknowledgement with evidence or a recorded next-step progression. The staff interface guides the operator and the database enforces the same gate.
+- Handoff approval is only available from `AWAITING_SAFI`, after staff review and verification of all checklist gates. The database enforces this stage even if a caller bypasses the staff interface.
+- Reminder availability is shown on the case. A missing due date, an unreached due date, an in-progress case, opt-out, unknown delivery, cooldown, or exhausted limit prevents dispatch.
 
 ### Tester handoff with tester-provided settings
 

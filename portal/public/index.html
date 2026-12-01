@@ -13,7 +13,7 @@
         <span class="brand-dot"></span>
         <div>
           <div class="brand-title">SAFI Customer Onboarding</div>
-          <div class="brand-sub">SOW 038 · Staff Console &amp; AI Assistant Prototype</div>
+          <div class="brand-sub">Customer onboarding staff workspace</div>
         </div>
       </div>
       <p class="muted small">Sign in with your authorized SAFI staff operator credentials.</p>
@@ -41,13 +41,13 @@
         <span class="brand-dot"></span>
         <div>
           <div class="topbar-title">SAFI Customer Onboarding <span class="ver-tag" id="manifest-ver">v1.3.0</span></div>
-          <div class="topbar-sub">Self-Hosted Compose Prototype · Configurable SMTP &amp; AI · n8n Orchestrator</div>
+      <div class="topbar-sub">Secure case tracking · Staff-controlled customer communications</div>
         </div>
       </div>
       <nav class="nav-tabs">
-        <button class="nav-btn active" data-tab="workspace">Onboarding Workspace</button>
-        <button class="nav-btn" data-tab="guards">Live SOW Safeguards</button>
-        <button class="nav-btn" data-tab="evidence">Manifest &amp; Test Evidence</button>
+        <button class="nav-btn active" data-tab="workspace">Workspace</button>
+        <button class="nav-btn" data-tab="guards">Safeguards</button>
+        <button class="nav-btn" data-tab="evidence">Release &amp; Evidence</button>
       </nav>
       <div class="topbar-right">
         <span id="operator-badge" class="operator-pill"></span>
@@ -59,6 +59,20 @@
 
     <!-- TAB 1: ONBOARDING WORKSPACE -->
     <main id="tab-workspace" class="tab-view workspace-grid">
+      <section class="workspace-overview" aria-label="Onboarding overview">
+        <div class="workspace-intro">
+          <p class="eyebrow">STAFF WORKSPACE</p>
+          <h1>Customer onboarding</h1>
+          <p class="muted">Track each case, record verified progress, and take the next approved action.</p>
+        </div>
+        <div class="metric-strip">
+          <div class="metric-card"><span>Open cases</span><strong id="metric-open">0</strong></div>
+          <div class="metric-card"><span>Waiting on customer</span><strong id="metric-customer">0</strong></div>
+          <div class="metric-card"><span>Staff review</span><strong id="metric-review">0</strong></div>
+          <div class="metric-card"><span>Handoff ready</span><strong id="metric-ready">0</strong></div>
+        </div>
+      </section>
+
       <!-- Left: Case List -->
       <aside class="panel sidebar">
         <div class="panel-head">
@@ -104,20 +118,20 @@
 
           <!-- Action Toolbar -->
           <div class="action-bar">
-            <button id="btn-send-invite" class="btn primary">Send Invitation (WF02)</button>
-            <button id="btn-run-reminder" class="btn secondary">Run Reminder Check (WF05)</button>
-            <button id="btn-suspend-resume" class="btn ghost">Suspend</button>
-            <button id="btn-cancel-case" class="btn danger-outline">Cancel Case</button>
-            <button id="btn-approve-handoff" class="btn success">Approve Technical Handoff (WF07)</button>
+            <button id="btn-send-invite" class="btn primary">Send invitation</button>
+            <button id="btn-run-reminder" class="btn secondary" title="Only available for due cases waiting on a customer">Check reminder eligibility</button>
+            <button id="btn-suspend-resume" class="btn ghost">Suspend case</button>
+            <button id="btn-cancel-case" class="btn danger-outline">Cancel case</button>
+            <button id="btn-approve-handoff" class="btn success">Approve technical handoff</button>
           </div>
 
           <!-- Notifications & Honest Mailbox Confirmation -->
           <div class="card">
             <div class="card-head">
-              <h3>Email Dispatch &amp; Mailbox Confirmation (WF02 / WF05)</h3>
+            <h3>Customer emails</h3>
               <div class="inline-actions" style="align-items:center;">
                 <span id="detail-reminder-status" class="badge neutral">Auto-Reminders: -</span>
-                <span class="muted small">API <code>SENT</code> requires human mailbox confirmation (<code>SOW 5.3</code>)</span>
+              <span class="muted small">A sent email still needs mailbox confirmation.</span>
               </div>
             </div>
             <div id="notifications-list" class="notif-list"></div>
@@ -126,16 +140,16 @@
           <!-- Checklist Verification Card -->
           <div class="card">
             <div class="card-head">
-              <h3>Onboarding Checklist &amp; Staff Verification (WF03)</h3>
+            <h3>Customer checklist &amp; staff verification</h3>
               <div class="inline-actions">
                 <button id="btn-toggle-optout" class="btn ghost small">Toggle Opt-Out</button>
-                <button id="btn-save-checklist" class="btn primary small">Save Checklist &amp; Advance</button>
+                <button id="btn-save-checklist" class="btn primary small">Save progress</button>
               </div>
             </div>
             <div class="state-advance-row">
               <label>Target State
                 <select id="update-target-state">
-                  <option value="__AUTO__">Auto (Move waiting case → IN_PROGRESS)</option>
+                  <option value="__AUTO__">Continue onboarding when progress is recorded</option>
                   <option value="">Keep Current State</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
                   <option value="AWAITING_CUSTOMER">AWAITING_CUSTOMER</option>
@@ -161,7 +175,7 @@
           <!-- Append-Only Audit Evidence -->
           <div class="card">
             <div class="card-head">
-              <h3>Immutable Audit Evidence (<code>case_evidence</code>)</h3>
+            <h3>Case activity &amp; audit history</h3>
               <span class="muted small">Append-only · Corrections reference <code>earlier_record_id</code></span>
             </div>
             <div id="evidence-list" class="evidence-list"></div>
@@ -174,9 +188,9 @@
         <div class="panel-head chat-head">
           <div>
             <h2>AI Onboarding Assistant</h2>
-            <div class="muted small">Advises staff from non-PII status · Never auto-mutates state</div>
+            <div class="muted small" id="assistant-status">Guidance for staff · Changes always require approval</div>
           </div>
-          <button id="btn-wf04-proposal" class="btn secondary small">Run WF04 Check</button>
+          <button id="btn-wf04-proposal" class="btn secondary small" disabled>Review next step</button>
         </div>
 
         <div class="quick-prompts">
@@ -189,14 +203,14 @@
         <div id="chat-messages" class="chat-messages">
           <div class="msg assistant">
             <div class="msg-bubble">
-              Hi! Select a case on the left and ask me anything about its onboarding progress, or click <strong>Run WF04 Check</strong> to generate a schema-validated next-step proposal. I never send emails or modify case state until you confirm.
+              Select a case and ask about its progress, or request a suggested next step. I do not send emails or change case status; a staff member must approve every action.
             </div>
           </div>
         </div>
 
         <form id="chat-form" class="chat-input-bar">
-          <input id="chat-input" type="text" placeholder="Ask the AI assistant about this case..." autocomplete="off" />
-          <button type="submit" class="btn primary">Send</button>
+          <input id="chat-input" type="text" placeholder="Ask the AI assistant about this case..." autocomplete="off" disabled />
+          <button type="submit" class="btn primary" disabled>Send</button>
         </form>
       </aside>
     </main>
@@ -249,7 +263,7 @@
 
         <div class="card guard-card">
           <h3>6. Premature Handoff Refused (<code>409 HANDOFF_GATES_INCOMPLETE</code>)</h3>
-          <p class="muted small">Invokes <code>WF07</code> on an incomplete <code>IN_PROGRESS</code>/<code>AWAITING_SAFI</code> case to prove incomplete checklist refusal.</p>
+          <p class="muted small">Invokes the handoff approval on a case awaiting staff review with an incomplete checklist.</p>
           <button class="btn secondary" data-guard="handoff">Test Premature Handoff</button>
           <pre class="guard-out" id="guard-out-handoff">Click to test...</pre>
         </div>
@@ -265,6 +279,10 @@
 
     <!-- TAB 3: MANIFEST & TEST EVIDENCE -->
     <main id="tab-evidence" class="tab-view hidden single-scroll">
+      <div class="evidence-notice">
+        <strong>Evidence is tied to a recorded source revision.</strong>
+        <span>It describes the commit shown in the manifest; local source edits are not marked as tested until the operator reruns the suite and refreshes the evidence.</span>
+      </div>
       <div class="evidence-top-grid">
         <div class="card">
           <h3>Live Service Health (Docker Compose)</h3>
@@ -298,13 +316,13 @@
   <div id="create-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Register Consenting Customer Case (WF01)</h3>
+        <h3>Create onboarding case</h3>
         <button id="close-create-btn" class="btn ghost small">✕</button>
       </div>
       <form id="create-case-form">
         <label class="field">
           <span>Business Name</span>
-          <input type="text" id="create-business" required placeholder="Demo Onboarding Org 01" value="Demo Onboarding Org 01" />
+          <input type="text" id="create-business" required minlength="2" maxlength="150" placeholder="Enter the customer's business name" />
         </label>
         <label class="field">
           <span>Contact Reference (Allowlisted Test Email)</span>
@@ -312,12 +330,19 @@
           <small class="muted">Allowed recipients in .env: <span id="allowed-hint"></span></small>
         </label>
         <label class="field checkbox-field">
-          <input type="checkbox" id="create-consent" checked />
+          <input type="checkbox" id="create-consent" />
           <span>Authorized Contact Consent Confirmed (<code>authorized_contact_flag = true</code>)</span>
         </label>
         <label class="field">
-          <span>Selected Service Needs (comma-separated)</span>
-          <input type="text" id="create-needs" required value="safi-office-base,aws-account-setup,billing-budget-alerts" />
+          <span>Services requested</span>
+          <select id="create-needs" required multiple size="5" aria-describedby="needs-help">
+            <option value="safi-office-base">SAFI Office setup</option>
+            <option value="aws-account-setup">AWS account setup</option>
+            <option value="billing-budget-alerts">Billing and budget alerts</option>
+            <option value="delegated-iam-access">Delegated IAM access</option>
+            <option value="transactional-email-guidance">Transactional email guidance</option>
+          </select>
+          <small class="muted" id="needs-help">Select one or more services requested by the customer.</small>
         </label>
         <label class="field">
           <span>Initial Next Action (keep non-sensitive)</span>

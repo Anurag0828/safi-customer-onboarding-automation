@@ -18,7 +18,7 @@ const AI_API_URL = process.env.AI_API_URL || '';
 const AI_MODEL = process.env.AI_MODEL || '';
 const AI_API_KEY = process.env.AI_API_KEY || '';
 const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 20000);
-const REPO_META_DIR = process.env.REPO_META_DIR || path.join(__dirname, 'repo-meta');
+const REPO_META_DIR = process.env.REPO_META_DIR || path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const SESSION_COOKIE = 'safi_portal_session';
@@ -191,6 +191,12 @@ function sanitizeCaseForAssistant(c) {
     has_summary: ntaHasSummary
   };
 
+  const progressRecorded = Boolean((c.evidence || []).some((ev) => ev.operation === 'STEP_PROGRESS_RECORDED'))
+    || ['owner_funded_aws', 'billing_budget', 'delegated_iam', 'service_needs'].some((key) => {
+      const item = chk[key] || {};
+      return Boolean(item.acknowledged) && Boolean(String(item.evidence_ref || '').trim());
+    });
+
   return {
     case_id: c.case_id,
     state: c.state,
@@ -201,9 +207,10 @@ function sanitizeCaseForAssistant(c) {
     selected_needs: c.selected_needs || [],
     checklist,
     all_5_checklist_gates_verified: allGatesComplete,
+    initial_progress_recorded: progressRecorded,
     handoff_already_completed: c.state === 'READY_FOR_TECHNICAL_HANDOFF',
     case_cancelled: c.state === 'CANCELLED',
-    state_allows_direct_handoff: ['IN_PROGRESS', 'AWAITING_SAFI'].includes(c.state),
+    state_allows_direct_handoff: c.state === 'AWAITING_SAFI',
     notifications_summary: (c.notifications || []).map((n) => ({
       purpose: n.purpose,
       pending_step: n.pending_step,
@@ -264,8 +271,9 @@ async function handleAssistantChat(reqBody, actorEmail) {
     '1. ALWAYS trust the [CURRENT LIVE SYSTEM CONTEXT] in the latest user turn over any earlier assistant messages in conversation history (the user may have just saved updates in the UI).',
     '2. You NEVER claim to have changed database state or sent emails yourself; state changes require staff clicking confirmation.',
     '3. Keep PII out of recommendations; refer to cases by case_id only.',
-    '4. For next_technical_action, check "defined", "verified_by_staff", and "has_summary" (it does not use an "acknowledged" field).',
-    '5. Check handoff status in this exact order: (a) If handoff_already_completed is true (state === READY_FOR_TECHNICAL_HANDOFF), tell staff the technical handoff is ALREADY completed/approved and the SAFI technical engineering team will coordinate the next Safi-Office stage (use recommended_action_type = "NONE", do NOT say handoff is blocked or tell staff to move back to AWAITING_SAFI). (b) If case_cancelled is true, tell staff the case is terminal CANCELLED (recommended_action_type = "NONE"). (c) Otherwise, before APPROVE_HANDOFF can succeed, all_5_checklist_gates_verified must be true AND state_allows_direct_handoff must be true (state IN_PROGRESS or AWAITING_SAFI). If state is INVITED or AWAITING_CUSTOMER and checklist gates are complete, recommend ADVANCE_AWAITING_SAFI first. If state is IN_PROGRESS and all_5_checklist_gates_verified is true, recommend APPROVE_HANDOFF.',
+    '4. For a case in INVITED, never recommend MARK_IN_PROGRESS unless initial_progress_recorded is true; staff must first record a customer acknowledgement with evidence or a next-step progression.',
+    '5. For next_technical_action, check "defined", "verified_by_staff", and "has_summary" (it does not use an "acknowledged" field).',
+    '6. Check handoff status in this exact order: (a) If handoff_already_completed is true (state === READY_FOR_TECHNICAL_HANDOFF), tell staff the technical handoff is ALREADY completed/approved and the SAFI technical engineering team will coordinate the next Safi-Office stage (use recommended_action_type = "NONE", do NOT say handoff is blocked or tell staff to move back to AWAITING_SAFI). (b) If case_cancelled is true, tell staff the case is terminal CANCELLED (recommended_action_type = "NONE"). (c) Otherwise, APPROVE_HANDOFF requires all_5_checklist_gates_verified = true AND state_allows_direct_handoff = true (state AWAITING_SAFI only). If all five gates are complete but state is IN_PROGRESS or AWAITING_CUSTOMER, recommend ADVANCE_AWAITING_SAFI first. Never recommend approving handoff directly from IN_PROGRESS.',
     'Return ONLY a JSON object with this exact shape (no markdown fences):',
     '{',
     '  "reply": "helpful plain-English response (2-5 sentences)",',
@@ -446,9 +454,15 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST' && pathname === '/api/cases') {
         const b = await readBody(req);
+        if (typeof b.idempotency_key !== 'string' || b.idempotency_key.trim().length < 8) {
+          return sendJson(res, 400, {
+            status: 'IDEMPOTENCY_KEY_REQUIRED',
+            message: 'Send a stable idempotency_key for this logical case submission. Reuse it if retrying after a timeout.'
+          });
+        }
         const payload = {
           case_id: b.case_id || `local-case-${crypto.randomUUID()}`,
-          idempotency_key: b.idempotency_key || `portal-${crypto.randomUUID()}`,
+          idempotency_key: b.idempotency_key.trim(),
           template_id: b.template_id || 'local:template:customer-onboarding',
           template_version: b.template_version || '1.1.0',
           contact_reference: String(b.contact_reference || '').trim(),
@@ -490,10 +504,16 @@ const server = http.createServer(async (req, res) => {
 
         if (req.method === 'POST' && sub === 'update') {
           const b = await readBody(req);
+          if (typeof b.idempotency_key !== 'string' || b.idempotency_key.trim().length < 8) {
+            return sendJson(res, 400, {
+              status: 'IDEMPOTENCY_KEY_REQUIRED',
+              message: 'Send a stable idempotency_key for this logical update. Reuse it if retrying after a timeout.'
+            });
+          }
           const r = await callN8n('POST', 'safi/cases/update', {
             ...b,
             case_id: caseId,
-            idempotency_key: b.idempotency_key || `portal-upd-${crypto.randomUUID()}`,
+            idempotency_key: b.idempotency_key.trim(),
             actor: b.actor || sess.email
           });
           return sendJson(res, r.status, r.json);
@@ -515,8 +535,15 @@ const server = http.createServer(async (req, res) => {
 
         if (req.method === 'POST' && sub === 'control') {
           const b = await readBody(req);
+          if (typeof b.idempotency_key !== 'string' || b.idempotency_key.trim().length < 8) {
+            return sendJson(res, 400, {
+              status: 'IDEMPOTENCY_KEY_REQUIRED',
+              message: 'Send a stable idempotency_key for this control action and reuse it if retrying.'
+            });
+          }
           const r = await callN8n('POST', 'safi/cases/control', {
             case_id: caseId,
+            idempotency_key: b.idempotency_key.trim(),
             expected_revision: Number(b.expected_revision),
             action: b.action,
             reason: b.reason || `Staff triggered ${b.action} from Portal`,
@@ -537,8 +564,15 @@ const server = http.createServer(async (req, res) => {
 
         if (req.method === 'POST' && sub === 'handoff') {
           const b = await readBody(req);
+          if (typeof b.idempotency_key !== 'string' || b.idempotency_key.trim().length < 8) {
+            return sendJson(res, 400, {
+              status: 'IDEMPOTENCY_KEY_REQUIRED',
+              message: 'Send a stable idempotency_key for this handoff action and reuse it if retrying.'
+            });
+          }
           const r = await callN8n('POST', 'safi/cases/handoff', {
             case_id: caseId,
+            idempotency_key: b.idempotency_key.trim(),
             expected_revision: Number(b.expected_revision),
             next_action: b.next_action,
             reason: b.reason,

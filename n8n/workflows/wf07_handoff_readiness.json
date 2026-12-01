@@ -8,7 +8,10 @@
       "name": "Handoff Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [200, 260],
+      "position": [
+        200,
+        260
+      ],
       "webhookId": "safi-wf07-handoff-webhook",
       "parameters": {
         "httpMethod": "POST",
@@ -29,9 +32,12 @@
       "name": "Prepare Handoff Transition",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [440, 260],
+      "position": [
+        440,
+        260
+      ],
       "parameters": {
-        "jsCode": "const b = $input.first().json.body ?? $input.first().json;\nif (!b.case_id || !Number.isInteger(Number(b.expected_revision))) {\n  return [{ json: { valid: false, message: 'case_id and integer expected_revision are required' } }];\n}\nreturn [{ json: {\n  valid: true,\n  case_id: b.case_id,\n  expected_revision: Number(b.expected_revision),\n  actor: b.actor || 'staff-operator',\n  next_action: b.next_action || 'Technical team to coordinate next Safi-Office onboarding stage',\n  reason: b.reason || 'Staff verified all required onboarding checklist acknowledgements'\n} }];"
+        "jsCode": "const b = $input.first().json.body ?? $input.first().json;\nif (!b.case_id || !Number.isInteger(Number(b.expected_revision)) || typeof b.idempotency_key !== 'string' || b.idempotency_key.trim().length < 8) {\n  return [{ json: { valid: false, message: 'case_id, integer expected_revision, and idempotency_key are required' } }];\n}\nreturn [{ json: {\n  valid: true,\n  case_id: b.case_id,\n  idempotency_key: b.idempotency_key.trim(),\n  expected_revision: Number(b.expected_revision),\n  actor: b.actor || 'staff-operator',\n  next_action: b.next_action || 'Technical team to coordinate next Safi-Office onboarding stage',\n  reason: b.reason || 'Staff verified all required onboarding checklist acknowledgements'\n} }];"
       }
     },
     {
@@ -39,16 +45,27 @@
       "name": "Handoff Request Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [680, 260],
+      "position": [
+        680,
+        260
+      ],
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "cond-h-valid",
               "leftValue": "={{ $json.valid }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -60,11 +77,16 @@
       "name": "Respond 400 Invalid",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [920, 400],
+      "position": [
+        920,
+        400
+      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ { status: 'INVALID_REQUEST', message: $json.message } }}",
-        "options": { "responseCode": 400 }
+        "options": {
+          "responseCode": 400
+        }
       }
     },
     {
@@ -72,12 +94,15 @@
       "name": "Postgres Handoff Gate",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [920, 180],
+      "position": [
+        920,
+        180
+      ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM onboarding_update_case($1, $2, $3, 'READY_FOR_TECHNICAL_HANDOFF', $4, 'technical_handoff', NULL, NULL, NULL, false, NULL, $5);",
+        "query": "SELECT * FROM onboarding_handoff_gate($1, $2, $3, $4, $5, $6);",
         "options": {
-          "queryReplacement": "={{ [ $json.case_id, $json.expected_revision, $json.actor, $json.next_action, $json.reason ] }}"
+          "queryReplacement": "={{ [ $json.case_id, $json.expected_revision, $json.actor, $json.next_action, $json.reason, $json.idempotency_key ] }}"
         }
       },
       "credentials": {
@@ -92,7 +117,10 @@
       "name": "Respond Handoff Outcome",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1160, 180],
+      "position": [
+        1160,
+        180
+      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ { status: $json.out_status, case_id: $json.out_case_id, revision: $json.out_revision, state: $json.out_state, evidence_record_id: $json.out_record_id } }}",
@@ -103,15 +131,57 @@
     }
   ],
   "connections": {
-    "Handoff Webhook": { "main": [[{ "node": "Prepare Handoff Transition", "type": "main", "index": 0 }]] },
-    "Prepare Handoff Transition": { "main": [[{ "node": "Handoff Request Valid?", "type": "main", "index": 0 }]] },
-    "Handoff Request Valid?": {
+    "Handoff Webhook": {
       "main": [
-        [{ "node": "Postgres Handoff Gate", "type": "main", "index": 0 }],
-        [{ "node": "Respond 400 Invalid", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Prepare Handoff Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Postgres Handoff Gate": { "main": [[{ "node": "Respond Handoff Outcome", "type": "main", "index": 0 }]] }
+    "Prepare Handoff Transition": {
+      "main": [
+        [
+          {
+            "node": "Handoff Request Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handoff Request Valid?": {
+      "main": [
+        [
+          {
+            "node": "Postgres Handoff Gate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Handoff Gate": {
+      "main": [
+        [
+          {
+            "node": "Respond Handoff Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "settings": {
     "executionOrder": "v1",

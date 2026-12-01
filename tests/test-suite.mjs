@@ -449,6 +449,7 @@ async function runTests() {
     const suspB = await api('POST', 'safi/cases/control', {
       case_id: caseB,
       expected_revision: caseBRev,
+      idempotency_key: `suspend-b-${runId}`,
       actor: 'test-staff-1',
       action: 'SUSPEND',
       reason: 'Testing reminder suppression while suspended'
@@ -463,6 +464,7 @@ async function runTests() {
     const resB = await api('POST', 'safi/cases/control', {
       case_id: caseB,
       expected_revision: caseBRev,
+      idempotency_key: `resume-b-${runId}`,
       actor: 'test-staff-1',
       action: 'RESUME',
       reason: 'Resume to test opt-out suppression'
@@ -484,6 +486,8 @@ async function runTests() {
       idempotency_key: `optout-b-${runId}`,
       actor: 'test-staff-1',
       target_state: 'AWAITING_CUSTOMER',
+      pending_step: 'aws_readiness',
+      next_action: 'Wait for the customer response for AWS readiness',
       opt_out_flag: true
     });
     assert.equal(optOutB.status, 200);
@@ -568,6 +572,7 @@ async function runTests() {
     const premB = await api('POST', 'safi/cases/handoff', {
       case_id: caseB,
       expected_revision: caseBRev,
+      idempotency_key: `premature-handoff-b-${runId}`,
       actor: 'test-staff-1'
     });
     assert.equal(premB.status, 409);
@@ -593,6 +598,7 @@ async function runTests() {
     const handoffA = await api('POST', 'safi/cases/handoff', {
       case_id: caseA,
       expected_revision: caseARev,
+      idempotency_key: `handoff-a-${runId}`,
       actor: 'test-staff-1'
     });
     assert.equal(handoffA.status, 200);
@@ -646,6 +652,7 @@ async function runTests() {
     const cancelB = await api('POST', 'safi/cases/control', {
       case_id: caseB,
       expected_revision: caseBRev,
+      idempotency_key: `cancel-b-${runId}`,
       actor: 'test-staff-1',
       action: 'CANCEL',
       reason: 'Testing terminal CANCELLED state'
@@ -656,6 +663,7 @@ async function runTests() {
     const resumeCancelled = await api('POST', 'safi/cases/control', {
       case_id: caseB,
       expected_revision: caseBRev,
+      idempotency_key: `resume-cancelled-b-${runId}`,
       actor: 'test-staff-1',
       action: 'RESUME'
     });
