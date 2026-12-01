@@ -1,0 +1,661 @@
+'use strict';
+
+const state = {
+  cases: [],
+  selectedCaseId: null,
+  selectedCase: null,
+  overview: null,
+  chatHistory: []
+};
+
+const CHECKLIST_LABELS = {
+  owner_funded_aws: { label: 'Owner-Funded AWS Account', refKey: 'evidence_ref', boolKey: 'acknowledged' },
+  billing_budget: { label: 'Billing & Budget Alerts', refKey: 'evidence_ref', boolKey: 'acknowledged' },
+  delegated_iam: { label: 'Delegated IAM Access', refKey: 'evidence_ref', boolKey: 'acknowledged' },
+  service_needs: { label: 'Selected Service Needs', refKey: 'evidence_ref', boolKey: 'acknowledged' },
+  next_technical_action: { label: 'Next Technical Action', refKey: 'summary', boolKey: 'defined' }
+};
+
+function esc(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast-bar');
+  el.textContent = msg;
+  el.className = isError ? 'toast err' : 'toast';
+  setTimeout(() => { el.className = 'toast hidden'; }, 4200);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts
+  });
+  const text = await res.text();
+  let json = {};
+  try { json = JSON.parse(text); } catch { json = { raw: text }; }
+  return { ok: res.ok, status: res.status, json };
+}
+
+async function checkAuth() {
+  const r = await api('/api/auth/me');
+  if (r.ok && r.json.authenticated) {
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app-shell').classList.remove('hidden');
+    document.getElementById('operator-badge').textContent = r.json.email;
+    await Promise.all([loadCases(), loadOverview()]);
+  } else {
+    document.getElementById('app-shell').classList.add('hidden');
+    document.getElementById('login-screen').classList.remove('hidden');
+  }
+}
+
+async function loadOverview() {
+  const r = await api('/api/overview');
+  if (!r.ok) return;
+  state.overview = r.json;
+  const manifest = r.json.manifest || {};
+  if (manifest.release_version) {
+    document.getElementById('manifest-ver').textContent = `v${manifest.release_version}`;
+  }
+  const allowed = r.json.config?.allowed_test_recipients || [];
+  document.getElementById('allowed-hint').textContent = allowed.join(', ') || 'configured in .env';
+  if (allowed[0] && !document.getElementById('create-email').value) {
+    document.getElementById('create-email').value = allowed[0];
+  }
+  renderOverviewTab();
+}
+
+async function loadCases(preserveSelection = true) {
+  const r = await api('/api/cases');
+  if (!r.ok) return toast(r.json.message || 'Failed to load cases', true);
+  state.cases = r.json.cases || [];
+  renderCaseList();
+  if (preserveSelection && state.selectedCaseId) {
+    const still = state.cases.find((c) => c.case_id === state.selectedCaseId);
+    if (still) return selectCase(still.case_id);
+  }
+  if (state.cases.length > 0 && !state.selectedCaseId) {
+    await selectCase(state.cases[0].case_id);
+  }
+}
+
+async function selectCase(caseId) {
+  state.selectedCaseId = caseId;
+  document.getElementById('guards-case-id').textContent = caseId;
+  renderCaseList();
+  const r = await api(`/api/cases/${encodeURIComponent(caseId)}`);
+  if (!r.ok || !r.json.case) return toast('Could not load case details', true);
+  state.selectedCase = r.json.case;
+  renderCaseDetail();
+}
+
+function renderCaseList() {
+  const filter = (document.getElementById('case-search').value || '').toLowerCase().trim();
+  const wrap = document.getElementById('case-list');
+  const filtered = state.cases.filter((c) => {
+    if (!filter) return true;
+    return [c.business_name, c.case_id, c.contact_reference, c.state].some((v) =>
+      String(v || '').toLowerCase().includes(filter)
+    );
+  });
+  if (filtered.length === 0) {
+    wrap.innerHTML = '<div class="muted small" style="padding:12px;">No matching cases.</div>';
+    return;
+  }
+  wrap.innerHTML = filtered
+    .map(
+      (c) => `
+      <div class="case-item ${c.case_id === state.selectedCaseId ? 'active' : ''}" data-case-id="${esc(c.case_id)}">
+        <div class="case-item-top">
+          <span class="case-item-name">${esc(c.business_name)}</span>
+          <span class="badge ${esc(c.state)}">${esc(c.state)}</span>
+        </div>
+        <div class="case-item-sub">
+          <span><code>${esc(c.case_id.slice(0, 22))}</code></span>
+          <span>rev ${esc(c.revision)}</span>
+        </div>
+      </div>`
+    )
+    .join('');
+
+  wrap.querySelectorAll('.case-item').forEach((el) => {
+    el.addEventListener('click', () => selectCase(el.dataset.caseId));
+  });
+}
+
+function renderCaseDetail() {
+  const c = state.selectedCase;
+  if (!c) {
+    document.getElementById('no-case-selected').classList.remove('hidden');
+    document.getElementById('case-detail-content').classList.add('hidden');
+    return;
+  }
+  document.getElementById('no-case-selected').classList.add('hidden');
+  document.getElementById('case-detail-content').classList.remove('hidden');
+
+  document.getElementById('detail-business').textContent = c.business_name;
+  const stPill = document.getElementById('detail-state-pill');
+  stPill.textContent = c.state;
+  stPill.className = `badge ${c.state}`;
+  document.getElementById('detail-rev-pill').textContent = `revision ${c.revision}`;
+  document.getElementById('detail-optout-pill').classList.toggle('hidden', !c.opt_out_flag);
+  document.getElementById('detail-case-id').textContent = c.case_id;
+  document.getElementById('detail-contact').textContent = c.contact_reference;
+  document.getElementById('detail-pending-step').textContent = c.pending_step || '-';
+  document.getElementById('detail-next-action').textContent = c.next_action || '-';
+
+  // Lifecycle stepper
+  const stages = ['NEW', 'INVITED', 'IN_PROGRESS', 'AWAITING_SAFI', 'READY_FOR_TECHNICAL_HANDOFF'];
+  const effectiveIdx = stages.indexOf(
+    c.state === 'AWAITING_CUSTOMER' ? 'IN_PROGRESS' : c.state
+  );
+  document.getElementById('lifecycle-stepper').innerHTML = stages
+    .map((st, idx) => {
+      let cls = 'step-box';
+      if (effectiveIdx > idx || (c.state === 'READY_FOR_TECHNICAL_HANDOFF' && idx === 4)) cls += ' done';
+      else if (effectiveIdx === idx) cls += ' current';
+      return `<div class="${cls}">${esc(st.replace(/_/g, ' '))}</div>`;
+    })
+    .join('');
+
+  // Control buttons
+  const terminal = c.state === 'CANCELLED' || c.state === 'READY_FOR_TECHNICAL_HANDOFF';
+  document.getElementById('btn-send-invite').disabled = c.state !== 'NEW';
+  document.getElementById('btn-run-reminder').disabled = terminal;
+  document.getElementById('btn-suspend-resume').textContent = c.state === 'SUSPENDED' ? 'Resume Case (WF06)' : 'Suspend Case (WF06)';
+  document.getElementById('btn-suspend-resume').disabled = terminal;
+  document.getElementById('btn-cancel-case').disabled = terminal;
+  document.getElementById('btn-approve-handoff').disabled = terminal;
+
+  document.getElementById('update-pending-step').value = c.pending_step || 'aws_readiness';
+  document.getElementById('update-next-action').value = c.next_action || '';
+  document.getElementById('update-target-state').value = '';
+
+  // Notifications list
+  const notifs = c.notifications || [];
+  const notifWrap = document.getElementById('notifications-list');
+  if (notifs.length === 0) {
+    notifWrap.innerHTML = '<div class="muted small">No emails sent yet. Click <strong>Send Invitation (WF02)</strong> when ready.</div>';
+  } else {
+    notifWrap.innerHTML = notifs
+      .map(
+        (n) => `
+      <div class="notif-row">
+        <div>
+          <strong>${esc(n.purpose)}</strong> · step <code>${esc(n.pending_step)}</code>
+          <span class="badge ${esc(n.delivery_state)}">${esc(n.delivery_state)}</span>
+          <div class="muted small">Key: <code>${esc(n.notification_key)}</code> ${n.evidence_reference ? `· Ref: <code>${esc(n.evidence_reference)}</code>` : ''}</div>
+        </div>
+        ${
+          n.delivery_state === 'SENT' || n.delivery_state === 'DELIVERY_UNKNOWN'
+            ? `<button class="btn small secondary rec-open-btn" data-notif="${esc(n.notification_id)}">${
+                n.delivery_state === 'DELIVERY_UNKNOWN' ? 'Reconcile Timeout' : 'Verify Mailbox Receipt'
+              }</button>`
+            : ''
+        }
+      </div>`
+      )
+      .join('');
+    notifWrap.querySelectorAll('.rec-open-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openReconcileModal(c.case_id, btn.dataset.notif));
+    });
+  }
+
+  // Checklist grid
+  const chkWrap = document.getElementById('checklist-grid');
+  chkWrap.innerHTML = Object.entries(CHECKLIST_LABELS)
+    .map(([key, meta]) => {
+      const item = (c.checklist && c.checklist[key]) || {};
+      const boolVal = Boolean(item[meta.boolKey]);
+      const verVal = Boolean(item.verified_by_staff);
+      const refVal = item[meta.refKey] || '';
+      return `
+      <div class="chk-row" data-key="${esc(key)}">
+        <div class="chk-flags">
+          <strong>${esc(meta.label)}</strong>
+          <label><input type="checkbox" class="chk-bool" ${boolVal ? 'checked' : ''} /> ${esc(meta.boolKey === 'defined' ? 'Defined' : 'Customer Acknowledged')}</label>
+          <label><input type="checkbox" class="chk-ver" ${verVal ? 'checked' : ''} /> Staff Verified</label>
+        </div>
+        <div class="chk-ref">
+          <input type="text" class="chk-ref-input" placeholder="${esc(meta.refKey)} (required before handoff)" value="${esc(refVal)}" />
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  // Evidence list
+  const evList = [...(c.evidence || [])].reverse();
+  document.getElementById('evidence-list').innerHTML = evList
+    .map(
+      (ev) => `
+    <div class="ev-row ${esc(ev.result)}">
+      <strong>${esc(ev.operation)}</strong> · <span class="badge ${esc(ev.result)}">${esc(ev.result)}</span>
+      · rev ${esc(ev.revision)} · by <code>${esc(ev.actor)}</code>
+      <div class="muted small">${esc(ev.created_at)} · record <code>${esc(ev.record_id)}</code></div>
+    </div>`
+    )
+    .join('');
+}
+
+function appendChatMessage(role, text, meta = '', actionBtn = null) {
+  const wrap = document.getElementById('chat-messages');
+  const msgDiv = document.createElement('div');
+  msgDiv.className = `msg ${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.textContent = text;
+  msgDiv.appendChild(bubble);
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'msg-meta';
+    m.textContent = meta;
+    msgDiv.appendChild(m);
+  }
+  if (actionBtn) {
+    const b = document.createElement('button');
+    b.className = 'btn primary small msg-action-btn';
+    b.textContent = actionBtn.label;
+    b.addEventListener('click', actionBtn.onClick);
+    msgDiv.appendChild(b);
+  }
+  wrap.appendChild(msgDiv);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+async function runWf04Proposal() {
+  if (!state.selectedCase) return toast('Select a case first', true);
+  appendChatMessage('user', `Run WF04 structured AI guidance for ${state.selectedCase.case_id}`);
+  const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/ai-guidance`, {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+  if (!r.ok) {
+    return appendChatMessage('assistant', `WF04 failed cleanly (${r.status}): ${r.json.reason || r.json.message || 'error'}`, 'state_changed: false');
+  }
+  const g = r.json.guidance || {};
+  const msg = `Proposed Step: ${g.proposed_next_step}\n\n${g.explanation}\n\nChecklist Keys: ${(g.suggested_checklist_keys || []).join(', ') || 'none'}`;
+  const meta = `WF04 Schema-Validated · state_changed: ${r.json.state_changed} · verified revision stayed ${r.json.verified_case_revision}`;
+  appendChatMessage('assistant', msg, meta, {
+    label: `Confirm & Set next_action = "${g.proposed_next_step}"`,
+    onClick: async () => {
+      if (!state.selectedCase) return;
+      const upd = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+        method: 'POST',
+        body: JSON.stringify({
+          expected_revision: state.selectedCase.revision,
+          next_action: g.proposed_next_step
+        })
+      });
+      if (!upd.ok) return toast(upd.json.status || 'Update failed', true);
+      toast(`Confirmed AI suggestion (rev ${upd.json.revision})`);
+      await selectCase(state.selectedCaseId);
+    }
+  });
+  await selectCase(state.selectedCaseId);
+}
+
+async function sendChatPrompt(text) {
+  if (!text.trim()) return;
+  appendChatMessage('user', text);
+  state.chatHistory.push({ role: 'user', content: text });
+  const r = await api('/api/assistant/chat', {
+    method: 'POST',
+    body: JSON.stringify({
+      case_id: state.selectedCaseId,
+      message: text,
+      history: state.chatHistory
+    })
+  });
+  if (!r.ok) {
+    return appendChatMessage('assistant', r.json.message || `Assistant error (${r.status})`);
+  }
+  state.chatHistory.push({ role: 'assistant', content: r.json.reply });
+  const type = r.json.recommended_action_type;
+  const label = r.json.recommended_action_label;
+  let btnCfg = null;
+  if (type === 'SEND_INVITE' && state.selectedCase?.state === 'NEW') {
+    btnCfg = { label: label || 'Send Invitation (WF02)', onClick: () => document.getElementById('btn-send-invite').click() };
+  } else if (type === 'WF04_GUIDANCE' && state.selectedCase) {
+    btnCfg = { label: label || 'Run WF04 Proposal', onClick: () => runWf04Proposal() };
+  } else if (type === 'APPROVE_HANDOFF' && state.selectedCase) {
+    btnCfg = { label: label || 'Approve Technical Handoff (WF07)', onClick: () => document.getElementById('btn-approve-handoff').click() };
+  } else if (type === 'RUN_REMINDER' && state.selectedCase) {
+    btnCfg = { label: label || 'Run Reminder Check (WF05)', onClick: () => document.getElementById('btn-run-reminder').click() };
+  }
+  appendChatMessage(
+    'assistant',
+    r.json.reply,
+    `Model: ${r.json.model} · state_changed: false · PII stripped`,
+    btnCfg
+  );
+}
+
+function renderOverviewTab() {
+  const ov = state.overview;
+  if (!ov) return;
+  const healthWrap = document.getElementById('health-grid');
+  healthWrap.innerHTML = Object.entries(ov.services || {})
+    .map(
+      ([name, s]) => `
+    <div class="health-tile">
+      <strong>${esc(name)}</strong>
+      <div><span class="badge ${s.healthy ? 'PASS' : 'FAIL'}">${s.healthy ? 'HEALTHY' : 'DOWN'}</span></div>
+    </div>`
+    )
+    .join('');
+
+  const cfg = ov.config || {};
+  document.getElementById('config-summary').innerHTML = `
+    <div class="small">
+      <div><strong>AI Endpoint:</strong> ${cfg.ai_configured ? `Configured (<code>${esc(cfg.ai_model)}</code>)` : '<span class="badge FAIL">UNCONFIGURED (never mocked)</span>'}</div>
+      <div><strong>SMTP Host:</strong> <code>${esc(cfg.smtp_host)}</code></div>
+      <div><strong>Reminder Policy:</strong> cooldown <code>${esc(cfg.reminder_cooldown_seconds)}s</code> · max <code>${esc(cfg.reminder_max_count)}</code> · cron <code>${esc(cfg.reminder_cron)}</code></div>
+      <div><strong>Allowed Recipients:</strong> ${esc((cfg.allowed_test_recipients || []).join(', '))}</div>
+    </div>`;
+
+  const man = ov.manifest || {};
+  const imgs = Object.entries(man.images || {})
+    .map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td><code>${esc(v.tag)}</code></td><td><code>${esc(v.digest)}</code></td></tr>`)
+    .join('');
+  document.getElementById('manifest-summary').innerHTML = `
+    <div class="small" style="margin-bottom:8px;">
+      <strong>Release:</strong> <code>${esc(man.git_tag || man.release_version)}</code> · <strong>Git SHA:</strong> <code>${esc(man.git_sha)}</code> · <strong>Template SHA-256:</strong> <code>${esc(man.template?.digest_sha256)}</code>
+    </div>
+    <table><thead><tr><th>Service</th><th>Pinned Tag</th><th>Pinned Digest</th></tr></thead><tbody>${imgs}</tbody></table>`;
+
+  const rep = ov.test_report || {};
+  const rows = (rep.results || [])
+    .map((r) => `<tr><td><strong>${esc(r.id)}</strong></td><td><span class="badge ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.expected)}</td><td>${esc(r.observed)}</td></tr>`)
+    .join('');
+  document.getElementById('evidence-meta').textContent = rep.generated_at_utc ? `Generated ${rep.generated_at_utc} · Git ${rep.git_sha}` : '';
+  document.getElementById('evidence-table-wrap').innerHTML = `
+    <table><thead><tr><th>ID</th><th>Verdict</th><th>Expected</th><th>Observed</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function openReconcileModal(caseId, notifId) {
+  document.getElementById('rec-case-id').value = caseId;
+  document.getElementById('rec-notif-id').value = notifId;
+  document.getElementById('rec-evidence-ref').value = '';
+  document.getElementById('reconcile-modal').classList.remove('hidden');
+}
+
+function wireEvents() {
+  // Login
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('login-error');
+    errEl.classList.add('hidden');
+    const r = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: document.getElementById('login-email').value,
+        password: document.getElementById('login-password').value
+      })
+    });
+    if (!r.ok) {
+      errEl.textContent = r.json.message || 'Sign-in failed';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    await checkAuth();
+  });
+
+  document.getElementById('logout-btn').addEventListener('click', async () => {
+    await api('/api/auth/logout', { method: 'POST', body: '{}' });
+    await checkAuth();
+  });
+
+  // Nav tabs
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-view').forEach((t) => t.classList.add('hidden'));
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      if (btn.dataset.tab === 'evidence') loadOverview();
+    });
+  });
+
+  document.getElementById('case-search').addEventListener('input', renderCaseList);
+  document.getElementById('refresh-cases-btn').addEventListener('click', () => loadCases(true));
+  document.getElementById('refresh-overview-btn').addEventListener('click', loadOverview);
+
+  // Create modal
+  const toggleCreate = (show) => document.getElementById('create-modal').classList.toggle('hidden', !show);
+  document.getElementById('open-create-btn').addEventListener('click', () => toggleCreate(true));
+  document.getElementById('close-create-btn').addEventListener('click', () => toggleCreate(false));
+  document.getElementById('cancel-create-btn').addEventListener('click', () => toggleCreate(false));
+
+  document.getElementById('create-case-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('create-error');
+    errEl.classList.add('hidden');
+    const r = await api('/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({
+        business_name: document.getElementById('create-business').value,
+        contact_reference: document.getElementById('create-email').value,
+        authorized_contact_flag: document.getElementById('create-consent').checked,
+        selected_needs: document.getElementById('create-needs').value,
+        next_action: document.getElementById('create-next-action').value
+      })
+    });
+    if (!r.ok) {
+      errEl.textContent = JSON.stringify(r.json);
+      errEl.classList.remove('hidden');
+      return;
+    }
+    toggleCreate(false);
+    toast(`Created case ${r.json.case_id} (NEW · rev 1)`);
+    state.selectedCaseId = r.json.case_id;
+    await loadCases(true);
+  });
+
+  // Reconcile modal
+  const toggleRec = (show) => document.getElementById('reconcile-modal').classList.toggle('hidden', !show);
+  document.getElementById('close-reconcile-btn').addEventListener('click', () => toggleRec(false));
+  document.getElementById('cancel-reconcile-btn').addEventListener('click', () => toggleRec(false));
+  document.getElementById('reconcile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('/api/notifications/reconcile', {
+      method: 'POST',
+      body: JSON.stringify({
+        case_id: document.getElementById('rec-case-id').value,
+        notification_id: document.getElementById('rec-notif-id').value,
+        resolution: document.getElementById('rec-resolution').value,
+        evidence_ref: document.getElementById('rec-evidence-ref').value,
+        reason: document.getElementById('rec-reason').value
+      })
+    });
+    if (!r.ok) return toast(r.json.message || r.json.status || 'Reconcile failed', true);
+    toggleRec(false);
+    toast(`Notification updated: ${r.json.delivery_state}`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  // Case actions
+  document.getElementById('btn-send-invite').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: state.selectedCase.revision })
+    });
+    if (!r.ok) return toast(`${r.json.status || r.status}: ${r.json.message || 'Invite failed'}`, true);
+    toast(`Invitation SENT (${r.json.notification_id})`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-run-reminder').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/reminders/run`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    const resItem = r.json.results?.[0];
+    toast(`Reminder outcome: ${resItem?.status || r.status}`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-suspend-resume').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const action = state.selectedCase.state === 'SUSPENDED' ? 'RESUME' : 'SUSPEND';
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: state.selectedCase.revision, action })
+    });
+    if (!r.ok) return toast(r.json.status || 'Control action failed', true);
+    toast(`Case ${r.json.state} (rev ${r.json.revision})`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-cancel-case').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/control`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: state.selectedCase.revision, action: 'CANCEL' })
+    });
+    if (!r.ok) return toast(r.json.status || 'Cancel failed', true);
+    toast(`Case CANCELLED (rev ${r.json.revision})`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-toggle-optout').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const nextFlag = !state.selectedCase.opt_out_flag;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: state.selectedCase.revision, opt_out_flag: nextFlag })
+    });
+    if (!r.ok) return toast(r.json.status || 'Opt-out update failed', true);
+    toast(`opt_out_flag set to ${nextFlag}`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-save-checklist').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const patch = {};
+    document.querySelectorAll('#checklist-grid .chk-row').forEach((row) => {
+      const key = row.dataset.key;
+      const meta = CHECKLIST_LABELS[key];
+      const boolVal = row.querySelector('.chk-bool').checked;
+      const verVal = row.querySelector('.chk-ver').checked;
+      const refVal = row.querySelector('.chk-ref-input').value.trim();
+      patch[key] = { [meta.boolKey]: boolVal, verified_by_staff: verVal };
+      if (refVal) patch[key][meta.refKey] = refVal;
+    });
+    const body = {
+      expected_revision: state.selectedCase.revision,
+      pending_step: document.getElementById('update-pending-step').value,
+      next_action: document.getElementById('update-next-action').value.trim() || undefined,
+      checklist_patch: patch
+    };
+    const ts = document.getElementById('update-target-state').value;
+    if (ts) body.target_state = ts;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) return toast(`${r.json.status || r.status}`, true);
+    toast(`Saved (${r.json.state} · rev ${r.json.revision})`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  document.getElementById('btn-approve-handoff').addEventListener('click', async () => {
+    if (!state.selectedCase) return;
+    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/handoff`, {
+      method: 'POST',
+      body: JSON.stringify({ expected_revision: state.selectedCase.revision })
+    });
+    if (!r.ok) return toast(`${r.json.status || r.status}: complete all checklist gates & state first`, true);
+    toast(`Approved ${r.json.state} (rev ${r.json.revision})`);
+    await selectCase(state.selectedCaseId);
+  });
+
+  // AI Assistant
+  document.getElementById('btn-wf04-proposal').addEventListener('click', runWf04Proposal);
+  document.querySelectorAll('.chip-btn').forEach((chip) => {
+    chip.addEventListener('click', () => sendChatPrompt(chip.dataset.prompt));
+  });
+  document.getElementById('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    const txt = input.value.trim();
+    input.value = '';
+    sendChatPrompt(txt);
+  });
+
+  // Guards tab probes
+  document.querySelectorAll('[data-guard]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const g = btn.dataset.guard;
+      const outEl = document.getElementById(`guard-out-${g}`);
+      outEl.textContent = 'Running...';
+      if (g === 'unauth') {
+        const r = await api('/api/guards/unauth-probe', { method: 'POST', body: JSON.stringify({ case_id: state.selectedCaseId }) });
+        outEl.textContent = JSON.stringify(r.json, null, 2);
+      } else if (g === 'dbdelete') {
+        const r = await api('/api/guards/db-delete-probe', { method: 'POST', body: JSON.stringify({ case_id: state.selectedCaseId }) });
+        outEl.textContent = JSON.stringify(r.json, null, 2);
+      } else if (g === 'stale') {
+        if (!state.selectedCaseId) { outEl.textContent = 'Select a case first.'; return; }
+        const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: 0, next_action: 'Should fail stale revision' })
+        });
+        outEl.textContent = `HTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
+      } else if (g === 'allowlist') {
+        const c = await api('/api/cases', {
+          method: 'POST',
+          body: JSON.stringify({
+            business_name: 'Unapproved Guard Probe',
+            contact_reference: 'blocked-demo@outside.invalid',
+            authorized_contact_flag: true,
+            selected_needs: ['safi-office-base']
+          })
+        });
+        const inv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/invite`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: 1 })
+        });
+        outEl.textContent = `HTTP ${inv.status}\n${JSON.stringify(inv.json, null, 2)}`;
+        await loadCases(true);
+      } else if (g === 'statemachine') {
+        const c = await api('/api/cases', {
+          method: 'POST',
+          body: JSON.stringify({
+            business_name: 'State Guard Probe',
+            contact_reference: (state.overview?.config?.allowed_test_recipients || ['test@example.com'])[0],
+            authorized_contact_flag: true,
+            selected_needs: ['safi-office-base']
+          })
+        });
+        const jump = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: 1, target_state: 'READY_FOR_TECHNICAL_HANDOFF' })
+        });
+        outEl.textContent = `HTTP ${jump.status}\n${JSON.stringify(jump.json, null, 2)}`;
+        await loadCases(true);
+      } else if (g === 'handoff') {
+        const targetId = state.selectedCaseId;
+        if (!targetId) { outEl.textContent = 'Select an incomplete case first.'; return; }
+        const r = await api(`/api/cases/${encodeURIComponent(targetId)}/handoff`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: state.selectedCase?.revision || 1 })
+        });
+        outEl.textContent = `HTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
+      }
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  wireEvents();
+  checkAuth();
+});

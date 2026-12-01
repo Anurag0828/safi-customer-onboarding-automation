@@ -12,6 +12,7 @@ A portable, self-hosted, staff-operated onboarding product built on **Docker Com
 - **`listmonk`** (`listmonk/listmonk:v6.2.0`): Self-hosted transactional email sender (`/api/tx`) configured with fixed templates and real SMTP. Internal network only (no public port).
 - **`validator`** (Node 22.15 + Ajv Draft 2020-12): Stateless internal schema & directed-binding validation service. **Not a second orchestrator.**
 - **`n8n`** (`n8nio/n8n:1.123.22`): Sole workflow engine and authenticated staff operator surface (native n8n Form Trigger + authenticated API webhooks + reminder scheduler).
+- **`portal`** (`safi-onboarding-portal:1.3.0`, Node 22.15): Authenticated **Staff Case Console & Interactive AI Onboarding Assistant UI** (`http://127.0.0.1:${PORTAL_PORT:-3100}`) calling `n8n` workflows and displaying live SOW safeguards and test evidence with zero CLI required.
 
 ---
 
@@ -24,7 +25,7 @@ A portable, self-hosted, staff-operated onboarding product built on **Docker Com
 - `listmonk/` — Listmonk bootstrap script (`init-listmonk.sh`) and fixed transactional HTML templates
 - `n8n/` — Exported workflows (`n8n/workflows/*.json`, zero secrets) and [CREDENTIALS_GUIDE.md](./n8n/CREDENTIALS_GUIDE.md)
 - `deploy/` — `docker-compose.yml`, `preflight.sh`, `start.sh`, `stop.sh`, `migrate.sh`, `bootstrap-n8n.sh`, `backup.sh`, `restore.sh`, `purge-test-contacts.sh`, and `validator/`
-- `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N08`
+- `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N09`
 - `acceptance/` — Blank SAFI operator templates: [SAFI_DRILL.md](./acceptance/SAFI_DRILL.md) and [END_USER_ACCEPTANCE.md](./acceptance/END_USER_ACCEPTANCE.md)
 - `evidence/` — Redacted test execution evidence
 - `release-manifest.json` — Pinned image tags/digests, template digest, workflow hashes, tested source SHA, and release tag
@@ -57,7 +58,7 @@ Run preflight validation, bring up the healthy stack, apply idempotent migration
 ./deploy/start.sh
 ```
 
-Access the authenticated staff n8n UI at `N8N_PUBLIC_URL` (default `http://127.0.0.1:5678`) using `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`.  
+Access the **Staff Case Console & AI Assistant Portal** at `http://127.0.0.1:${PORTAL_PORT:-3100}` (and the `n8n` UI at `N8N_PUBLIC_URL`, default `http://127.0.0.1:5678`) using `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`.  
 For manual credential setup or rotation in n8n, see [n8n/CREDENTIALS_GUIDE.md](./n8n/CREDENTIALS_GUIDE.md).
 
 ---
@@ -72,7 +73,7 @@ Stop containers while preserving named persistent volumes (`postgres_data`, `lis
 
 ---
 
-## 4. Run Automated Tests (`A01–A10` + `N01–N08`)
+## 4. Run Automated Tests (`A01–A10` + `N01–N09`)
 
 Run the full live & negative test suite against the running stack with one command:
 

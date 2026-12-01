@@ -20,8 +20,8 @@ BACKUP_FILE="${1:-}"
 source "${SCRIPT_DIR}/load-env.sh"
 load_env_file "${ENV_FILE}"
 
-echo "[restore] Stopping n8n and listmonk before restoring database..."
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" stop n8n listmonk >/dev/null
+echo "[restore] Stopping n8n, listmonk, and portal before restoring database..."
+docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" stop n8n listmonk portal >/dev/null
 
 echo "[restore] Restoring from ${BACKUP_FILE}..."
 gunzip -c "${BACKUP_FILE}" \
@@ -29,7 +29,7 @@ gunzip -c "${BACKUP_FILE}" \
   | docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T postgres \
     psql -v ON_ERROR_STOP=1 -U "${POSTGRES_ADMIN_USER}" -d postgres >/dev/null
 
-echo "[restore] Restarting n8n and listmonk..."
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" start listmonk n8n >/dev/null
+echo "[restore] Restarting listmonk, n8n, and portal..."
+docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" start listmonk n8n portal >/dev/null
 
 echo "[restore] Restore complete."

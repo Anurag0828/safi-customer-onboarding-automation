@@ -49,8 +49,8 @@ Copy `.env.example` to a private env file on the deployment host and replace **e
 - `REMINDER_MAX_COUNT=3`
 - `TEST_CONTACT_RETENTION_DAYS=30`
 
-### F. TLS Reverse Proxy (Documented Infrastructure Requirement)
-- Terminate HTTPS/TLS at your reverse proxy (Nginx / Caddy / Traefik) in front of `${N8N_BIND_HOST}:${N8N_PORT}`.
+### F. Staff Portal & TLS Reverse Proxy (Documented Infrastructure Requirement)
+- Bind `PORTAL_BIND_HOST=127.0.0.1` (`PORTAL_PORT`, default `3100`) and `N8N_BIND_HOST=127.0.0.1` (`N8N_PORT`, default `5678`), and terminate HTTPS/TLS at your reverse proxy (Nginx / Caddy / Traefik) in front of both endpoints.
 - Do **not** publish `postgres` (`5432`), `validator` (`3001`), or `listmonk` (`9000`) ports publicly.
 
 ---

@@ -133,6 +133,60 @@ services:
       retries: 15
       start_period: 15s
 
+  portal:
+    build:
+      context: ..
+      dockerfile: portal/Dockerfile
+    image: safi-onboarding-portal:1.3.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      listmonk:
+        condition: service_healthy
+      validator:
+        condition: service_healthy
+      n8n:
+        condition: service_healthy
+    ports:
+      - "${PORTAL_BIND_HOST:-127.0.0.1}:${PORTAL_PORT:-3100}:3000"
+    environment:
+      PORTAL_PORT_INTERNAL: 3000
+      N8N_INTERNAL_URL: http://n8n:5678
+      VALIDATOR_URL: ${VALIDATOR_URL:-http://validator:3001}
+      LISTMONK_INTERNAL_URL: ${LISTMONK_INTERNAL_URL:-http://listmonk:9000}
+      N8N_PUBLIC_URL: ${N8N_PUBLIC_URL}
+      N8N_OWNER_EMAIL: ${N8N_OWNER_EMAIL}
+      N8N_OWNER_PASSWORD: ${N8N_OWNER_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      STAFF_API_TOKEN: ${STAFF_API_TOKEN}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET:-}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      ONBOARDING_DB: ${ONBOARDING_DB}
+      ONBOARDING_DB_USER: ${ONBOARDING_DB_USER}
+      ONBOARDING_DB_PASSWORD: ${ONBOARDING_DB_PASSWORD}
+      ALLOWED_TEST_RECIPIENTS: ${ALLOWED_TEST_RECIPIENTS}
+      SMTP_HOST: ${SMTP_HOST}
+      AI_API_URL: ${AI_API_URL}
+      AI_MODEL: ${AI_MODEL}
+      AI_API_KEY: ${AI_API_KEY}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-20000}
+      REMINDER_COOLDOWN_SECONDS: ${REMINDER_COOLDOWN_SECONDS:-86400}
+      REMINDER_MAX_COUNT: ${REMINDER_MAX_COUNT:-3}
+      REMINDER_CRON: ${REMINDER_CRON:-*/1 * * * *}
+    volumes:
+      - ../release-manifest.json:/app/repo-meta/release-manifest.json:ro
+      - ../evidence:/app/repo-meta/evidence:ro
+    networks:
+      - onboarding_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
 volumes:
   postgres_data:
   listmonk_uploads:

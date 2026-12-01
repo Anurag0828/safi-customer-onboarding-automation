@@ -83,11 +83,24 @@ fi
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" config --quiet \
   || fail "docker-compose.yml failed validation."
 
-# Check if N8N_BIND_HOST:N8N_PORT is already bound by an unrelated service
+# Check if N8N_BIND_HOST:N8N_PORT and PORTAL_BIND_HOST:PORTAL_PORT are already bound by an unrelated service
 if command -v python3 >/dev/null 2>&1; then
   OUR_N8N_RUNNING="$(docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" ps -q n8n 2>/dev/null || true)"
   if [[ -z "${OUR_N8N_RUNNING}" ]]; then
     python3 - "${N8N_BIND_HOST}" "${N8N_PORT}" <<'PY' || fail "Port ${N8N_BIND_HOST}:${N8N_PORT} is already in use by another process/container. Update N8N_PORT in .env."
+import socket, sys
+s = socket.socket()
+s.settimeout(2)
+in_use = s.connect_ex((sys.argv[1], int(sys.argv[2]))) == 0
+s.close()
+sys.exit(1 if in_use else 0)
+PY
+  fi
+  OUR_PORTAL_RUNNING="$(docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" ps -q portal 2>/dev/null || true)"
+  PORTAL_BIND_VAL="${PORTAL_BIND_HOST:-127.0.0.1}"
+  PORTAL_PORT_VAL="${PORTAL_PORT:-3100}"
+  if [[ -z "${OUR_PORTAL_RUNNING}" ]]; then
+    python3 - "${PORTAL_BIND_VAL}" "${PORTAL_PORT_VAL}" <<'PY' || fail "Port ${PORTAL_BIND_VAL}:${PORTAL_PORT_VAL} is already in use by another process/container. Update PORTAL_PORT in .env."
 import socket, sys
 s = socket.socket()
 s.settimeout(2)

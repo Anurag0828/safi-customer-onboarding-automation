@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SAFI Customer Onboarding — Staff Console & AI Assistant</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="login-screen" class="login-backdrop hidden">
+    <div class="login-card">
+      <div class="brand-row">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="brand-title">SAFI Customer Onboarding</div>
+          <div class="brand-sub">SOW 038 · Staff Console &amp; AI Assistant Prototype</div>
+        </div>
+      </div>
+      <p class="muted small">Sign in with your authorized SAFI staff operator credentials.</p>
+      <form id="login-form">
+        <label class="field">
+          <span>Staff Email</span>
+          <input type="email" id="login-email" required placeholder="staff@example.com" autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="login-password" required placeholder="Enter staff password" autocomplete="current-password" />
+        </label>
+        <div id="login-error" class="alert error hidden"></div>
+        <button type="submit" class="btn primary full">Sign In to Staff Workspace</button>
+      </form>
+      <div class="scope-pill-box">
+        Self-hosted Docker Compose stack · SMTP &amp; AI configurable · Staff-only access
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="topbar-title">SAFI Customer Onboarding <span class="ver-tag" id="manifest-ver">v1.3.0</span></div>
+          <div class="topbar-sub">Self-Hosted Compose Prototype · Configurable SMTP &amp; AI · n8n Orchestrator</div>
+        </div>
+      </div>
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="workspace">Onboarding Workspace</button>
+        <button class="nav-btn" data-tab="guards">Live SOW Safeguards</button>
+        <button class="nav-btn" data-tab="evidence">Manifest &amp; Test Evidence</button>
+      </nav>
+      <div class="topbar-right">
+        <span id="operator-badge" class="operator-pill"></span>
+        <button id="logout-btn" class="btn ghost small">Sign Out</button>
+      </div>
+    </header>
+
+    <div id="toast-bar" class="toast hidden"></div>
+
+    <!-- TAB 1: ONBOARDING WORKSPACE -->
+    <main id="tab-workspace" class="tab-view workspace-grid">
+      <!-- Left: Case List -->
+      <aside class="panel sidebar">
+        <div class="panel-head">
+          <h2>Onboarding Cases</h2>
+          <button id="open-create-btn" class="btn primary small">+ New Case</button>
+        </div>
+        <div class="search-row">
+          <input id="case-search" type="search" placeholder="Search org, case ID, email..." />
+          <button id="refresh-cases-btn" class="btn ghost small" title="Refresh">↻</button>
+        </div>
+        <div id="case-list" class="case-list"></div>
+      </aside>
+
+      <!-- Center: Selected Case Details -->
+      <section class="panel detail-panel">
+        <div id="no-case-selected" class="empty-state">
+          <h3>Select or create an onboarding case</h3>
+          <p class="muted">Create a consenting business owner case with <strong>+ New Case</strong> or choose an existing case on the left.</p>
+        </div>
+
+        <div id="case-detail-content" class="hidden">
+          <div class="detail-header">
+            <div>
+              <div class="case-id-line">
+                <span id="detail-business" class="detail-title"></span>
+                <span id="detail-state-pill" class="badge"></span>
+                <span id="detail-rev-pill" class="badge neutral"></span>
+                <span id="detail-optout-pill" class="badge danger hidden">OPTED OUT</span>
+              </div>
+              <div class="meta-line">
+                <span><strong>Case ID:</strong> <code id="detail-case-id"></code></span>
+                <span><strong>Contact:</strong> <span id="detail-contact"></span></span>
+                <span><strong>Step:</strong> <code id="detail-pending-step"></code></span>
+              </div>
+              <div class="meta-line">
+                <span><strong>Next Required Action:</strong> <span id="detail-next-action"></span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-Step Progress Stepper -->
+          <div id="lifecycle-stepper" class="stepper"></div>
+
+          <!-- Action Toolbar -->
+          <div class="action-bar">
+            <button id="btn-send-invite" class="btn primary">Send Invitation (WF02)</button>
+            <button id="btn-run-reminder" class="btn secondary">Run Reminder Check (WF05)</button>
+            <button id="btn-suspend-resume" class="btn ghost">Suspend</button>
+            <button id="btn-cancel-case" class="btn danger-outline">Cancel Case</button>
+            <button id="btn-approve-handoff" class="btn success">Approve Technical Handoff (WF07)</button>
+          </div>
+
+          <!-- Notifications & Honest Mailbox Confirmation -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Email Dispatch &amp; Mailbox Confirmation (WF02 / WF05)</h3>
+              <span class="muted small">API <code>SENT</code> requires human mailbox confirmation (<code>SOW 5.3</code>)</span>
+            </div>
+            <div id="notifications-list" class="notif-list"></div>
+          </div>
+
+          <!-- Checklist Verification Card -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Onboarding Checklist &amp; Staff Verification (WF03)</h3>
+              <div class="inline-actions">
+                <button id="btn-toggle-optout" class="btn ghost small">Toggle Opt-Out</button>
+                <button id="btn-save-checklist" class="btn primary small">Save Checklist &amp; Advance</button>
+              </div>
+            </div>
+            <div class="state-advance-row">
+              <label>Target State
+                <select id="update-target-state">
+                  <option value="">Keep Current State</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="AWAITING_CUSTOMER">AWAITING_CUSTOMER</option>
+                  <option value="AWAITING_SAFI">AWAITING_SAFI</option>
+                </select>
+              </label>
+              <label>Pending Step
+                <select id="update-pending-step">
+                  <option value="invitation">invitation</option>
+                  <option value="aws_readiness">aws_readiness</option>
+                  <option value="acknowledgements">acknowledgements</option>
+                  <option value="staff_review">staff_review</option>
+                  <option value="handoff">handoff</option>
+                </select>
+              </label>
+              <label class="grow">Next Action Label
+                <input id="update-next-action" type="text" maxlength="200" placeholder="Harmless next action label" />
+              </label>
+            </div>
+            <div id="checklist-grid" class="checklist-grid"></div>
+          </div>
+
+          <!-- Append-Only Audit Evidence -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Immutable Audit Evidence (<code>case_evidence</code>)</h3>
+              <span class="muted small">Append-only · Corrections reference <code>earlier_record_id</code></span>
+            </div>
+            <div id="evidence-list" class="evidence-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: AI Onboarding Assistant Chatbot -->
+      <aside class="panel chat-panel">
+        <div class="panel-head chat-head">
+          <div>
+            <h2>AI Onboarding Assistant</h2>
+            <div class="muted small">Advises staff from non-PII status · Never auto-mutates state</div>
+          </div>
+          <button id="btn-wf04-proposal" class="btn secondary small">Run WF04 Check</button>
+        </div>
+
+        <div class="quick-prompts">
+          <button class="chip-btn" data-prompt="What is the next step for this case?">Next step?</button>
+          <button class="chip-btn" data-prompt="Why is technical handoff blocked or ready right now?">Why blocked?</button>
+          <button class="chip-btn" data-prompt="Summarize this customer's checklist and email delivery status.">Summarize case</button>
+          <button class="chip-btn" data-prompt="Check reminder eligibility and opt-out rules for this case.">Reminder rules?</button>
+        </div>
+
+        <div id="chat-messages" class="chat-messages">
+          <div class="msg assistant">
+            <div class="msg-bubble">
+              Hi! Select a case on the left and ask me anything about its onboarding progress, or click <strong>Run WF04 Check</strong> to generate a schema-validated next-step proposal. I never send emails or modify case state until you confirm.
+            </div>
+          </div>
+        </div>
+
+        <form id="chat-form" class="chat-input-bar">
+          <input id="chat-input" type="text" placeholder="Ask the AI assistant about this case..." autocomplete="off" />
+          <button type="submit" class="btn primary">Send</button>
+        </form>
+      </aside>
+    </main>
+
+    <!-- TAB 2: LIVE SOW SAFEGUARDS DEMO -->
+    <main id="tab-guards" class="tab-view hidden single-scroll">
+      <div class="guards-header">
+        <div>
+          <h2>Interactive SOW Safeguard Verification</h2>
+          <p class="muted">Demonstrate security, optimistic locking, state machine enforcement, and database immutability live in Chrome—no CLI needed.</p>
+        </div>
+        <div class="muted small">Active target case: <code id="guards-case-id">none selected</code></div>
+      </div>
+
+      <div class="guards-grid">
+        <div class="card guard-card">
+          <h3>1. Unauthenticated Webhook Rejected (<code>403</code>)</h3>
+          <p class="muted small">Calls <code>POST /webhook/safi/cases/invite</code> without a staff Bearer token.</p>
+          <button class="btn secondary" data-guard="unauth">Run Unauth Probe</button>
+          <pre class="guard-out" id="guard-out-unauth">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>2. Recipient Allowlist Rejection (<code>403</code>)</h3>
+          <p class="muted small">Creates a temporary case with <code>blocked-demo@outside.invalid</code> and tests invite guard.</p>
+          <button class="btn secondary" data-guard="allowlist">Test Unapproved Email</button>
+          <pre class="guard-out" id="guard-out-allowlist">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>3. Optimistic Concurrency Lock (<code>409 STALE_REVISION</code>)</h3>
+          <p class="muted small">Submits an update with <code>expected_revision = 0</code> against the selected case.</p>
+          <button class="btn secondary" data-guard="stale">Test Stale Revision</button>
+          <pre class="guard-out" id="guard-out-stale">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>4. App DB Role Denied Direct Delete</h3>
+          <p class="muted small">Attempts <code>DELETE FROM case_evidence</code> directly as runtime user <code>onboarding_app</code>.</p>
+          <button class="btn secondary" data-guard="dbdelete">Test Direct DB Delete</button>
+          <pre class="guard-out" id="guard-out-dbdelete">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>5. State Machine Gate (<code>409 INVALID_TRANSITION</code>)</h3>
+          <p class="muted small">Creates a <code>NEW</code> case and tries jumping directly to <code>READY_FOR_TECHNICAL_HANDOFF</code>.</p>
+          <button class="btn secondary" data-guard="statemachine">Test Illegal Jump</button>
+          <pre class="guard-out" id="guard-out-statemachine">Click to test...</pre>
+        </div>
+
+        <div class="card guard-card">
+          <h3>6. Premature Handoff Refused (<code>409 HANDOFF_GATES_INCOMPLETE</code>)</h3>
+          <p class="muted small">Invokes <code>WF07</code> handoff on the selected case (or a fresh incomplete case).</p>
+          <button class="btn secondary" data-guard="handoff">Test Premature Handoff</button>
+          <pre class="guard-out" id="guard-out-handoff">Click to test...</pre>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 3: MANIFEST & TEST EVIDENCE -->
+    <main id="tab-evidence" class="tab-view hidden single-scroll">
+      <div class="evidence-top-grid">
+        <div class="card">
+          <h3>Live Service Health (Docker Compose)</h3>
+          <div id="health-grid" class="health-grid"></div>
+        </div>
+        <div class="card">
+          <h3>Environment &amp; Config Scope</h3>
+          <div id="config-summary" class="config-summary"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Pinned Release Manifest (<code>release-manifest.json</code>)</h3>
+          <button id="refresh-overview-btn" class="btn ghost small">Refresh Telemetry</button>
+        </div>
+        <div id="manifest-summary"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>SOW Acceptance &amp; Regression Evidence (<code>evidence/test-report.json</code>)</h3>
+          <span id="evidence-meta" class="muted small"></span>
+        </div>
+        <div id="evidence-table-wrap"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- CREATE CASE MODAL -->
+  <div id="create-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Register Consenting Customer Case (WF01)</h3>
+        <button id="close-create-btn" class="btn ghost small">✕</button>
+      </div>
+      <form id="create-case-form">
+        <label class="field">
+          <span>Business Name</span>
+          <input type="text" id="create-business" required placeholder="Demo Onboarding Org 01" value="Demo Onboarding Org 01" />
+        </label>
+        <label class="field">
+          <span>Contact Reference (Allowlisted Test Email)</span>
+          <input type="email" id="create-email" required placeholder="approved-test@example.com" />
+          <small class="muted">Allowed recipients in .env: <span id="allowed-hint"></span></small>
+        </label>
+        <label class="field checkbox-field">
+          <input type="checkbox" id="create-consent" checked />
+          <span>Authorized Contact Consent Confirmed (<code>authorized_contact_flag = true</code>)</span>
+        </label>
+        <label class="field">
+          <span>Selected Service Needs (comma-separated)</span>
+          <input type="text" id="create-needs" required value="safi-office-base,aws-account-setup,billing-budget-alerts" />
+        </label>
+        <label class="field">
+          <span>Initial Next Action (keep non-sensitive)</span>
+          <input type="text" id="create-next-action" required maxlength="200" value="Send staff-approved onboarding invitation" />
+        </label>
+        <div id="create-error" class="alert error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-create-btn" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">Create Case (NEW · rev 1)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RECONCILE / VERIFY RECEIPT MODAL -->
+  <div id="reconcile-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Confirm Mailbox Delivery / Reconcile Notification</h3>
+        <button id="close-reconcile-btn" class="btn ghost small">✕</button>
+      </div>
+      <form id="reconcile-form">
+        <input type="hidden" id="rec-case-id" />
+        <input type="hidden" id="rec-notif-id" />
+        <label class="field">
+          <span>Resolution</span>
+          <select id="rec-resolution">
+            <option value="DELIVERED_VERIFIED">DELIVERED_VERIFIED (Confirmed in recipient mailbox)</option>
+            <option value="FAILED_PRE_SEND">FAILED_PRE_SEND (Timed out before SMTP delivery — unlock retry)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Mailbox Evidence Reference (Message-ID or timestamp)</span>
+          <input type="text" id="rec-evidence-ref" required placeholder="e.g. gmail-inbox-confirmed-20:20" />
+        </label>
+        <label class="field">
+          <span>Operator Note / Reason</span>
+          <input type="text" id="rec-reason" required value="Operator verified email in test mailbox" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="cancel-reconcile-btn" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn primary">Save Reconciliation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

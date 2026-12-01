@@ -1,8 +1,8 @@
 {
   "product": "SAFI Customer Onboarding Automation",
   "sow": "SOW 038 v1.1",
-  "release_version": "1.2.1",
-  "pinned_at_utc": "2026-12-01T13:59:47Z",
+  "release_version": "1.3.0",
+  "pinned_at_utc": "2026-12-01T20:35:00Z",
   "environment_scope": "Local Docker Compose on Linux (Ubuntu 24.04 WSL2); company developer re-deploys on target Linux/SAFI host",
   "images": {
     "postgres": {
@@ -18,6 +18,10 @@
       "digest": "sha256:9087bbb931663d482796f2b950245ee198580bbdc35e1d89bed370d33c61b5ea"
     },
     "node_validator_base": {
+      "tag": "node:22.15.0-alpine",
+      "digest": "sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd"
+    },
+    "node_portal_base": {
       "tag": "node:22.15.0-alpine",
       "digest": "sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd"
     }
@@ -48,8 +52,6 @@
     "wf07_handoff_readiness.json": "4ddcb203bdd8ab458e49d71a87fcb1e58d138caf29cb0e51b70db4ae5722b964",
     "wf08_staff_intake_form.json": "63a61b2ed1ba8e3dd6abe3bcfeae7301536235e63cafecb462e7a8756e599ad5"
   },
-  "git_sha": "742f12769dbe4322d3b7e51303cf7aaf8fe30b3f",
-  "git_tag": "v1.2.1",
-  "tested_git_sha_before_history_scrub": "32e729d453337d187691ccab28b342539457cb32",
-  "history_rewrite_note": "Public test-contact email addresses were removed from evidence history; application workflows and runtime code were unchanged."
+  "git_sha": "PENDING_RELEASE_FREEZE",
+  "git_tag": "v1.3.0"
 }

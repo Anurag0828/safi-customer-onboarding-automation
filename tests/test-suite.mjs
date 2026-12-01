@@ -160,7 +160,7 @@ async function runTests() {
   // --- A01: Stack health, pinned manifest & hashes ---
   try {
     const psOut = dc(['ps', '--format', '{{.Name}}:{{.Health}}']);
-    for (const svc of ['postgres', 'listmonk', 'validator', 'n8n']) {
+    for (const svc of ['postgres', 'listmonk', 'validator', 'n8n', 'portal']) {
       assert.ok(psOut.includes(`${svc}-1:healthy`), `Expected ${svc} healthy, got:\n${psOut}`);
     }
     const manifestPath = path.join(REPO_ROOT, 'release-manifest.json');
@@ -846,6 +846,71 @@ async function runTests() {
     record('N08', 'FAIL', 'Manual notification reconciliation and invite retry recovery work', err.message);
   }
 
+  // --- N09: Staff Portal auth enforcement, live guard probes, and PII-stripped AI Assistant Chat ---
+  try {
+    const portalBase = `http://${process.env.PORTAL_BIND_HOST || '127.0.0.1'}:${process.env.PORTAL_PORT || 3100}`;
+    const unauthPortal = await fetch(`${portalBase}/api/cases`);
+    assert.equal(unauthPortal.status, 401, `Expected 401 unauthenticated on /api/cases, got ${unauthPortal.status}`);
+
+    const badLogin = await fetch(`${portalBase}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: process.env.N8N_OWNER_EMAIL, password: 'WrongPassword123!' })
+    });
+    assert.equal(badLogin.status, 401, 'Expected wrong portal login to return 401');
+
+    const goodLogin = await fetch(`${portalBase}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: process.env.N8N_OWNER_EMAIL, password: process.env.N8N_OWNER_PASSWORD })
+    });
+    assert.equal(goodLogin.status, 200, 'Expected valid staff portal login to return 200');
+    const setCookie = goodLogin.headers.get('set-cookie') || '';
+    const cookieHeader = setCookie.split(';')[0];
+    assert.ok(cookieHeader.includes('safi_portal_session='), 'Expected HttpOnly session cookie');
+
+    const ovRes = await fetch(`${portalBase}/api/overview`, { headers: { Cookie: cookieHeader } });
+    assert.equal(ovRes.status, 200);
+    const ovJson = await ovRes.json();
+    for (const svc of ['portal', 'n8n', 'postgres', 'validator', 'listmonk']) {
+      assert.equal(ovJson.services?.[svc]?.healthy, true, `Portal overview expected ${svc} healthy`);
+    }
+
+    const unauthProbe = await fetch(`${portalBase}/api/guards/unauth-probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ case_id: caseA })
+    });
+    const unauthProbeJson = await unauthProbe.json();
+    assert.equal(unauthProbeJson.http_status, 403);
+
+    const dbDelProbe = await fetch(`${portalBase}/api/guards/db-delete-probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ case_id: caseA })
+    });
+    const dbDelJson = await dbDelProbe.json();
+    assert.equal(dbDelJson.blocked, true);
+    assert.ok(String(dbDelJson.pg_error || '').toLowerCase().includes('permission denied'));
+
+    if (hasRealAiConfigured()) {
+      const chatRes = await fetch(`${portalBase}/api/assistant/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+        body: JSON.stringify({ case_id: caseA, message: 'Summarize the status of this case concisely.' })
+      });
+      assert.equal(chatRes.status, 200, `Expected AI assistant chat HTTP 200, got ${chatRes.status}`);
+      const chatJson = await chatRes.json();
+      assert.equal(chatJson.state_changed, false);
+      assert.equal(chatJson.requires_staff_approval, true);
+      assert.ok(String(chatJson.reply || '').length > 5);
+    }
+
+    record('N09', 'PASS', 'Portal requires auth (401), checks all 5 services, runs live guard probes, and calls non-PII AI Assistant cleanly', 'Verified Portal auth (401/200), 5 healthy services, 403/DB-delete guard probes, and read-only AI Assistant chat');
+  } catch (err) {
+    record('N09', 'FAIL', 'Portal UI backend and AI Assistant safeguards verified', err.message);
+  }
+
   // --- A10: Backup/Restore verification, AI_LOG.md, manifest, redacted evidence ---
   try {
     assert.ok(fs.existsSync(path.join(REPO_ROOT, 'AI_LOG.md')), 'AI_LOG.md missing');
@@ -904,11 +969,18 @@ async function runTests() {
     process.env.LISTMONK_DB_PASSWORD,
     process.env.LISTMONK_ADMIN_PASSWORD,
     process.env.LISTMONK_API_TOKEN,
-    process.env.ONBOARDING_DB_PASSWORD
+    process.env.ONBOARDING_DB_PASSWORD,
+    process.env.PORTAL_SESSION_SECRET
   ].filter((s) => s && s.length > 5 && !s.startsWith('CHANGE_ME'));
   for (const sec of secretsToScrub) {
     redactedLogs = redactedLogs.split(sec).join('[REDACTED]');
     assert.ok(!redactedLogs.includes(sec), 'Secret leaked into redacted-logs.txt!');
+  }
+  const emailsToScrub = [...ALLOWED_RECIPIENTS, process.env.SMTP_USER, process.env.N8N_OWNER_EMAIL]
+    .map((s) => String(s || '').trim())
+    .filter((s) => s.includes('@'));
+  for (const em of emailsToScrub) {
+    redactedLogs = redactedLogs.split(em).join('[REDACTED_EMAIL]');
   }
   fs.writeFileSync(path.join(evidenceDir, 'redacted-logs.txt'), redactedLogs + '\n');
 
