@@ -27,7 +27,7 @@ A portable, self-hosted, staff-operated onboarding product built on **Docker Com
 - `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N08`
 - `acceptance/` — Blank SAFI operator templates: [SAFI_DRILL.md](./acceptance/SAFI_DRILL.md) and [END_USER_ACCEPTANCE.md](./acceptance/END_USER_ACCEPTANCE.md)
 - `evidence/` — Redacted test execution evidence
-- `release-manifest.json` — Pinned image tags/digests, template digest, workflow hashes, and Git SHA
+- `release-manifest.json` — Pinned image tags/digests, template digest, workflow hashes, tested source SHA, and release tag
 - `AI_LOG.md` — Contemporaneous AI-first development log
 
 ---

@@ -154,5 +154,10 @@
       "observed": "Rehearsed internally via automated A01-A10 flow; A11 belongs solely to SAFI.",
       "evidence": {}
     }
-  ]
+  ],
+  "history_rewrite": {
+    "original_test_commit_sha": "32e729d453337d187691ccab28b342539457cb32",
+    "sanitized_equivalent_commit_sha": "742f12769dbe4322d3b7e51303cf7aaf8fe30b3f",
+    "note": "Only evidence email strings were redacted during history cleanup; application code and workflows were not changed. Test results and original execution time are preserved; no fresh live test run was performed during cleanup."
+  }
 }

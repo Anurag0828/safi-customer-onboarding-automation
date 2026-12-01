@@ -3,6 +3,9 @@
 - **Generated (UTC):** 2026-12-01T13:08:26.667Z
 - **Environment:** Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.
 - **Git SHA:** `32e729d453337d187691ccab28b342539457cb32`
+- **Equivalent sanitized source SHA:** `742f12769dbe4322d3b7e51303cf7aaf8fe30b3f` (history rewrite only redacted evidence email addresses; no live tests were rerun).
+- **Recorded result:** 16 PASS; 2 pending inbox confirmations; 1 pending SAFI drill.
+- **Retest note:** These are the prior local WSL2 results. They were not rerun during documentation updates or the evidence-history cleanup.
 
 | Test ID | Verdict | Expected | Observed |
 | :--- | :--- | :--- | :--- |
