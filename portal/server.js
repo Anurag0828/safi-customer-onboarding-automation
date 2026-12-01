@@ -166,15 +166,31 @@ function readMetaText(relPath) {
 }
 
 function sanitizeCaseForAssistant(c) {
+  const chk = c.checklist || {};
+  const gateKeys = ['owner_funded_aws', 'billing_budget', 'delegated_iam', 'service_needs'];
   const checklist = {};
-  for (const [k, v] of Object.entries(c.checklist || {})) {
-    checklist[k] = {
-      acknowledged: Boolean(v.acknowledged),
-      defined: Boolean(v.defined),
-      verified_by_staff: Boolean(v.verified_by_staff),
-      has_evidence_ref: Boolean((v.evidence_ref || v.summary || '').trim())
-    };
+  let allGatesComplete = true;
+
+  for (const k of gateKeys) {
+    const v = chk[k] || {};
+    const ack = Boolean(v.acknowledged);
+    const ver = Boolean(v.verified_by_staff);
+    const hasRef = Boolean(String(v.evidence_ref || '').trim());
+    if (!ack || !ver || !hasRef) allGatesComplete = false;
+    checklist[k] = { acknowledged: ack, verified_by_staff: ver, has_evidence_ref: hasRef };
   }
+
+  const nta = chk.next_technical_action || {};
+  const ntaDefined = Boolean(nta.defined);
+  const ntaVerified = Boolean(nta.verified_by_staff);
+  const ntaHasSummary = Boolean(String(nta.summary || '').trim());
+  if (!ntaDefined || !ntaVerified || !ntaHasSummary) allGatesComplete = false;
+  checklist.next_technical_action = {
+    defined: ntaDefined,
+    verified_by_staff: ntaVerified,
+    has_summary: ntaHasSummary
+  };
+
   return {
     case_id: c.case_id,
     state: c.state,
@@ -184,6 +200,8 @@ function sanitizeCaseForAssistant(c) {
     due_at: c.due_at || null,
     selected_needs: c.selected_needs || [],
     checklist,
+    all_5_checklist_gates_verified: allGatesComplete,
+    state_allows_direct_handoff: ['IN_PROGRESS', 'AWAITING_SAFI'].includes(c.state),
     notifications_summary: (c.notifications || []).map((n) => ({
       purpose: n.purpose,
       pending_step: n.pending_step,
@@ -241,26 +259,27 @@ async function handleAssistantChat(reqBody, actorEmail) {
   const systemPrompt = [
     'You are the SAFI Onboarding AI Assistant embedded inside the SAFI Staff Portal.',
     'Rules:',
-    '1. You advise SAFI staff concisely and accurately based ONLY on the sanitized JSON context provided.',
-    '2. You NEVER claim to have changed database state or sent emails yourself; state changes always require staff clicking confirmation.',
+    '1. ALWAYS trust the [CURRENT LIVE SYSTEM CONTEXT] in the latest user turn over any earlier assistant messages in conversation history (the user may have just saved updates in the UI).',
+    '2. You NEVER claim to have changed database state or sent emails yourself; state changes require staff clicking confirmation.',
     '3. Keep PII out of recommendations; refer to cases by case_id only.',
-    '4. Explain exact blockers if the user asks why handoff or reminders are blocked (states, checklist gates, evidence_ref, opt_out_flag, DELIVERY_UNKNOWN).',
+    '4. For next_technical_action, check "defined", "verified_by_staff", and "has_summary" (it does not use an "acknowledged" field).',
+    '5. Before APPROVE_HANDOFF can succeed, all_5_checklist_gates_verified must be true AND state_allows_direct_handoff must be true (state must be IN_PROGRESS or AWAITING_SAFI; if state is INVITED or AWAITING_CUSTOMER, recommend ADVANCE_AWAITING_SAFI first).',
     'Return ONLY a JSON object with this exact shape (no markdown fences):',
     '{',
     '  "reply": "helpful plain-English response (2-5 sentences)",',
-    '  "recommended_action_type": "NONE" | "SEND_INVITE" | "WF04_GUIDANCE" | "MARK_IN_PROGRESS" | "APPROVE_HANDOFF" | "RUN_REMINDER",',
+    '  "recommended_action_type": "NONE" | "SEND_INVITE" | "WF04_GUIDANCE" | "MARK_IN_PROGRESS" | "ADVANCE_AWAITING_SAFI" | "APPROVE_HANDOFF" | "RUN_REMINDER",',
     '  "recommended_action_label": "short button text or empty string"',
     '}'
   ].join('\n');
 
   const history = Array.isArray(reqBody.history) ? reqBody.history.slice(-6) : [];
+  const latestTurn = `[CURRENT LIVE SYSTEM CONTEXT — AUTHORITATIVE SNAPSHOT]\n${JSON.stringify(contextObj)}\n\n[STAFF QUESTION]\n${userMessage}`;
   const messages = [
     { role: 'system', content: systemPrompt },
-    { role: 'system', content: `Sanitized live system context (no PII): ${JSON.stringify(contextObj)}` },
     ...history
       .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
       .map((m) => ({ role: m.role, content: m.content.slice(0, 800) })),
-    { role: 'user', content: userMessage }
+    { role: 'user', content: latestTurn }
   ];
 
   const aiRes = await fetch(AI_API_URL, {

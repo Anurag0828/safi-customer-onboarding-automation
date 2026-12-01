@@ -87,12 +87,20 @@ async function loadCases(preserveSelection = true) {
 }
 
 async function selectCase(caseId) {
+  if (state.selectedCaseId !== caseId) {
+    state.chatHistory = [];
+  }
   state.selectedCaseId = caseId;
   document.getElementById('guards-case-id').textContent = caseId;
   renderCaseList();
   const r = await api(`/api/cases/${encodeURIComponent(caseId)}`);
   if (!r.ok || !r.json.case) return toast('Could not load case details', true);
   state.selectedCase = r.json.case;
+  const idx = state.cases.findIndex((c) => c.case_id === caseId);
+  if (idx >= 0) {
+    state.cases[idx] = { ...state.cases[idx], ...r.json.case };
+    renderCaseList();
+  }
   renderCaseDetail();
 }
 
@@ -324,6 +332,20 @@ async function sendChatPrompt(text) {
     btnCfg = { label: label || 'Send Invitation (WF02)', onClick: () => document.getElementById('btn-send-invite').click() };
   } else if (type === 'WF04_GUIDANCE' && state.selectedCase) {
     btnCfg = { label: label || 'Run WF04 Proposal', onClick: () => runWf04Proposal() };
+  } else if ((type === 'ADVANCE_AWAITING_SAFI' || type === 'MARK_IN_PROGRESS') && state.selectedCase) {
+    const target = type === 'ADVANCE_AWAITING_SAFI' ? 'AWAITING_SAFI' : 'IN_PROGRESS';
+    btnCfg = {
+      label: label || `Advance State to ${target}`,
+      onClick: async () => {
+        const upd = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
+          method: 'POST',
+          body: JSON.stringify({ expected_revision: state.selectedCase.revision, target_state: target })
+        });
+        if (!upd.ok) return toast(upd.json.status || 'State advance failed', true);
+        toast(`Advanced to ${upd.json.state} (rev ${upd.json.revision})`);
+        await selectCase(state.selectedCaseId);
+      }
+    };
   } else if (type === 'APPROVE_HANDOFF' && state.selectedCase) {
     btnCfg = { label: label || 'Approve Technical Handoff (WF07)', onClick: () => document.getElementById('btn-approve-handoff').click() };
   } else if (type === 'RUN_REMINDER' && state.selectedCase) {
