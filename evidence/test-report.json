@@ -1,7 +1,7 @@
 {
   "generated_at_utc": "2026-11-30T21:22:17.796Z",
   "environment_disclosure": "Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.",
-  "git_sha": "5c6b0a6e54d16ffad73033aaa405c05bc4d2b7ab",
+  "git_sha": "b1fecbb03b1a5227bb009acc2a49f78150904af9",
   "results": [
     {
       "id": "A01",

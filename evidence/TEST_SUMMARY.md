@@ -2,7 +2,7 @@
 
 - **Generated (UTC):** 2026-11-30T21:22:17.796Z
 - **Environment:** Executed locally via Docker Compose on Ubuntu 24.04 (WSL2) — NOT on SAFI Cloud Desktop, SAFI Git, or AWS.
-- **Git SHA:** `5c6b0a6e54d16ffad73033aaa405c05bc4d2b7ab`
+- **Git SHA:** `b1fecbb03b1a5227bb009acc2a49f78150904af9`
 
 | Test ID | Verdict | Expected | Observed |
 | :--- | :--- | :--- | :--- |
