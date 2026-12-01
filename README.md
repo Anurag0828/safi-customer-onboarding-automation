@@ -24,7 +24,7 @@ A portable, self-hosted, staff-operated onboarding product built on **Docker Com
 - `listmonk/` — Listmonk bootstrap script (`init-listmonk.sh`) and fixed transactional HTML templates
 - `n8n/` — Exported workflows (`n8n/workflows/*.json`, zero secrets) and [CREDENTIALS_GUIDE.md](./n8n/CREDENTIALS_GUIDE.md)
 - `deploy/` — `docker-compose.yml`, `preflight.sh`, `start.sh`, `stop.sh`, `migrate.sh`, `bootstrap-n8n.sh`, `backup.sh`, `restore.sh`, `purge-test-contacts.sh`, and `validator/`
-- `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N04`
+- `tests/` — Single-command automated test suite (`./tests/run-all.sh`) covering `A01–A10` + `N01–N08`
 - `acceptance/` — Blank SAFI operator templates: [SAFI_DRILL.md](./acceptance/SAFI_DRILL.md) and [END_USER_ACCEPTANCE.md](./acceptance/END_USER_ACCEPTANCE.md)
 - `evidence/` — Redacted test execution evidence
 - `release-manifest.json` — Pinned image tags/digests, template digest, workflow hashes, and Git SHA
@@ -89,16 +89,36 @@ Run the full live & negative test suite against the running stack with one comma
 
 ## Operator Usage Guide
 
-> **Self-Contained Compose Stack:** The `wf01`–`wf08` n8n workflows depend on internal Compose hostnames (`postgres`, `listmonk`, `validator`), container environment variables, and provisioned n8n credential IDs. Testers should run this Compose stack with their own `.env` (SMTP credentials, `ALLOWED_TEST_RECIPIENTS`, and `AI_API_KEY`) rather than importing individual workflow JSON files into an unprovisioned external n8n instance.
+> **Self-Contained Compose Stack:** The `wf01`–`wf08` n8n workflows depend on internal Compose hostnames (`postgres`, `listmonk`, `validator`), container environment variables, and provisioned n8n credential IDs. Testers should run this Compose stack with their own private env file (SMTP credentials, `ALLOWED_TEST_RECIPIENTS`, and `AI_API_KEY`) rather than importing individual workflow JSON files into an unprovisioned external n8n instance.
 
-1. **Staff Intake Form (`wf08`):** `http://127.0.0.1:${N8N_PORT:-5678}/form/safi-staff-intake-form` (HTTP Basic Auth: `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`), or `POST /webhook/safi/cases/intake` (`Authorization: Bearer ${STAFF_API_TOKEN}`).
-2. **Send Initial Invitation (`wf02`):** `POST /webhook/safi/cases/invite` with `{"case_id":"<uuid>","expected_revision":1,"actor":"<staff-id>"}` (sets `NEW -> INVITED` only on Listmonk HTTP 2xx).
-3. **Check Status (`wf03`):** `GET /webhook/safi/cases/status?case_id=<uuid>` (supports `case_id` or `email` + `business_name`).
-4. **Update Checklist / State / Mailbox Receipt (`wf03`):** `POST /webhook/safi/cases/update` with `expected_revision`, `idempotency_key`, optional `checklist_patch`, `receipt_notification_id` + `receipt_evidence_ref`, or `opt_out_flag`.
-5. **AI Next-Step Guidance (`wf04`):** `POST /webhook/safi/cases/ai-guidance` (read-only guidance stored in `case_evidence`; never auto-advances `cases.state`).
-6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default); skips cases whose `due_at` is in the future, within cooldown, opted out, or at `REMINDER_MAX_COUNT` (`3`).
-7. **Reconcile Notification (`wf02`):** `POST /webhook/safi/notifications/reconcile` with `{"case_id":"<id>","notification_id":"<uuid>","resolution":"DELIVERED_VERIFIED|FAILED_PRE_SEND","actor":"<staff-id>","reason":"<note>","evidence_ref":"<mailbox-msg-id>"}` (clears `DELIVERY_UNKNOWN` or records verified delivery after mailbox inspection).
-8. **Pause / Resume / Cancel (`wf06`) & Handoff Package (`wf07`):** `POST /webhook/safi/cases/control` and `POST /webhook/safi/cases/handoff` (requires all 4 acknowledgements with non-empty `evidence_ref` + non-empty `next_technical_action.summary`).
+1. **Staff Intake Form (`wf08`):** `${N8N_PUBLIC_URL}/form/safi-staff-intake-form` (HTTP Basic Auth: `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`), or `POST ${N8N_PUBLIC_URL}/webhook/safi/cases` (`Authorization: Bearer ${STAFF_API_TOKEN}`).
+2. **Send Initial Invitation (`wf02`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/invite` with `{"case_id":"<uuid>","expected_revision":1,"actor":"<staff-id>"}` (sets `NEW -> INVITED` only on Listmonk HTTP 2xx).
+3. **Check Status (`wf03`):** `GET ${N8N_PUBLIC_URL}/webhook/safi/cases/status?case_id=<uuid>`.
+4. **Update Checklist / State / Mailbox Receipt (`wf03`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/update` with `expected_revision`, `idempotency_key`, optional `checklist_patch`, `receipt_notification_id` + `receipt_evidence_ref`, or `opt_out_flag`.
+5. **AI Next-Step Guidance (`wf04`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/ai-guidance` (read-only guidance stored in `case_evidence`; never auto-advances `cases.state`).
+6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default); skips cases whose `due_at` is in the future, within cooldown, opted out, or at `REMINDER_MAX_COUNT` (`3`). Staff can also request a due-reminder check with `POST ${N8N_PUBLIC_URL}/webhook/safi/reminders/run`.
+7. **Reconcile Notification (`wf02`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/notifications/reconcile` with `{"case_id":"<id>","notification_id":"<uuid>","resolution":"DELIVERED_VERIFIED|FAILED_PRE_SEND","actor":"<staff-id>","reason":"<note>","evidence_ref":"<mailbox-msg-id>"}` (clears `DELIVERY_UNKNOWN` or records verified delivery after mailbox inspection).
+8. **Pause / Resume / Cancel (`wf06`) & Handoff Package (`wf07`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/control` and `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/handoff` (requires all 4 acknowledgements with non-empty `evidence_ref` + non-empty `next_technical_action.summary`).
+
+### Tester handoff with tester-provided settings
+
+The tester should create a private env file on the Linux/Docker host that will run this product, then configure that deployment with the tester's approved values. Keep the file outside the repository, for example `~/.safi_test.env`, and restrict its permissions. Do not send your personal `.env` or credentials to the tester:
+
+```bash
+cp .env.example "$HOME/.safi_test.env"
+chmod 600 "$HOME/.safi_test.env"
+${EDITOR:-nano} "$HOME/.safi_test.env"
+```
+
+Set `N8N_PUBLIC_URL` to the HTTPS URL assigned to this deployment by the company developer; it must resolve to this n8n instance and have TLS/reverse proxy and firewall access configured. Set `N8N_HOST`, `N8N_PROTOCOL=https`, and the reverse-proxy binding as described below. The tester's browser and test client use that base URL plus the webhook paths above. Use the tester's own approved values for `AI_API_URL`, `AI_MODEL`, `AI_API_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS_TYPE`, `SENDER_EMAIL`, and `ALLOWED_TEST_RECIPIENTS`. Run setup and tests on the host running Docker Compose with the same env file:
+
+```bash
+ENV_FILE="$HOME/.safi_test.env" ./deploy/preflight.sh
+ENV_FILE="$HOME/.safi_test.env" ./deploy/start.sh
+ENV_FILE="$HOME/.safi_test.env" ./tests/run-all.sh
+```
+
+`N8N_PUBLIC_URL` is the externally reachable product URL; it does not replace the internal Compose services. PostgreSQL, Listmonk, and the validator are provisioned by this stack and use internal service names by default. `AI_API_URL` and SMTP are the configurable external provider endpoints. This handoff does not make the workflows portable to a separately managed SAFI n8n/PostgreSQL/Listmonk installation; that would require a separate integration and credential/bootstrap procedure. After setup, give the tester the product URL, staff login, and bearer token through an approved secure channel, plus the exact Git SHA and instructions in `acceptance/SAFI_DRILL.md`.
 
 ---
 

@@ -9,13 +9,13 @@
 
 This repository was developed and validated locally using **Docker Compose on Linux (Ubuntu 24.04 / WSL2)**—**not** on SAFI Cloud Desktop, SAFI Git, or AWS infrastructure.
 
-Before declaring live readiness on SAFI / company infrastructure, the company developer must deploy from a clean clone on their target Linux/Docker host, supply production/test credentials in `.env`, and re-run the full verification suite (`A01–A10` + `N01–N04`).
+Before declaring live readiness on SAFI / company infrastructure, the company developer must deploy from a clean clone on their target Linux/Docker host, supply authorized test credentials in a private env file, and re-run the full verification suite (`A01–A10` + `N01–N08`).
 
 ---
 
 ## 2. Exact Values & Resources the Company Developer Must Provide / Replace
 
-Copy `.env.example` to `.env` (never commit `.env`) and replace **every** placeholder below:
+Copy `.env.example` to a private env file on the deployment host and replace **every** required placeholder below. The file may be outside the repository (recommended), for example `~/.safi_test.env`; set permissions with `chmod 600 ~/.safi_test.env`. Never commit or transfer a developer's personal env file. Pass the same file to each command with `ENV_FILE="$HOME/.safi_test.env"`.
 
 ### A. PostgreSQL Credentials (Single Instance, Separate DBs & Roles)
 - `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`
@@ -59,11 +59,11 @@ Copy `.env.example` to `.env` (never commit `.env`) and replace **every** placeh
 
 Run all commands from the repository root on your Linux/Docker host:
 
-- [ ] **Step 1 — Clone & Configure:** Clone pinned commit from Git; copy `.env.example` to `.env`; populate all values in Section 2.
-- [ ] **Step 2 — Preflight:** Run `./deploy/preflight.sh` and confirm `.env`, Docker, SMTP TCP reachability, and AI endpoint reachability pass.
-- [ ] **Step 3 — Start & Bootstrap:** Run `./deploy/start.sh` (starts `postgres`, `listmonk`, `validator`, `n8n`; runs `deploy/migrate.sh`, `listmonk/init-listmonk.sh`, and imports/activates n8n workflows + creates n8n credentials per `n8n/CREDENTIALS_GUIDE.md`).
+- [ ] **Step 1 — Clone & Configure:** Clone pinned commit from Git; create a private env file from `.env.example`; populate all values in Section 2. Set `N8N_PUBLIC_URL` to the HTTPS URL SAFI testers can reach. Keep the Compose service URLs (`postgres`, `listmonk`, `validator`) internal to this stack unless a separately scoped integration is implemented.
+- [ ] **Step 2 — Preflight:** Run `ENV_FILE="$HOME/.safi_test.env" ./deploy/preflight.sh` and confirm Docker, SMTP TCP reachability, and AI endpoint reachability pass.
+- [ ] **Step 3 — Start & Bootstrap:** Run `ENV_FILE="$HOME/.safi_test.env" ./deploy/start.sh` (starts `postgres`, `listmonk`, `validator`, `n8n`; runs `deploy/migrate.sh`, `listmonk/init-listmonk.sh`, and imports/activates n8n workflows + creates n8n credentials per `n8n/CREDENTIALS_GUIDE.md`).
 - [ ] **Step 4 — Verify n8n Credentials (Manual Check if Needed):** Follow `n8n/CREDENTIALS_GUIDE.md` if rotating credentials in UI (remember workflow exports never carry secrets).
-- [ ] **Step 5 — Run Automated Suite (`A01–A10` + `N01–N04`):** Execute `./tests/run-all.sh`.
+- [ ] **Step 5 — Run Automated Suite (`A01–A10` + `N01–N08`):** Execute `ENV_FILE="$HOME/.safi_test.env" ./tests/run-all.sh` on the host running the Compose stack. For remote manual testing, use the same `N8N_PUBLIC_URL` and the webhook paths documented in `README.md`.
 - [ ] **Step 6 — Verify Real Mailbox Delivery (`A03`, `A07`):** Inspect the actual recipient test mailbox(es) for the Listmonk invitation and reminder emails and record the mailbox receipt reference in PostgreSQL / test output.
 - [ ] **Step 7 — Verify Manifest & Logs (`A10`):** Confirm `release-manifest.json` matches running container digests, template digest, workflow hashes, and current Git SHA; ensure outbound test allowlists remain restricted before SAFI operator use.
 - [ ] **Step 8 — Handover for SAFI Drill (`A11`):** Provide the blank `acceptance/SAFI_DRILL.md` and `acceptance/END_USER_ACCEPTANCE.md` templates along with staff login access and `README.md` so an independent SAFI operator can run `A11` within 30 minutes.
