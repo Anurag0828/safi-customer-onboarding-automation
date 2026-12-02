@@ -1,8 +1,8 @@
 {
   "product": "SAFI Customer Onboarding Automation",
   "sow": "SOW 038 v1.1",
-  "release_version": "1.3.3",
-  "pinned_at_utc": "2026-12-01T22:07:00Z",
+  "release_version": "1.3.4-rc.1",
+  "pinned_at_utc": "2026-12-02T09:24:36Z",
   "environment_scope": "Local Docker Compose on Linux (Ubuntu 24.04 WSL2); company developer re-deploys on target Linux/SAFI host",
   "images": {
     "postgres": {
@@ -47,11 +47,12 @@
     "wf02_send_invitation.json": "c792cb714c1ea561b4e28ba0d72fd8eb237282fa9afba18b109087a1fa38480b",
     "wf03_case_status_and_update.json": "8470e3033640ba84aa5050449b05d3cb7610b6770282fffb80442e1be6f1c292",
     "wf04_ai_guidance.json": "fc3b566934b425f7d1ebc6ff32626bd0bb2cfc4f09d2ff735ea0de528a72ccbb",
-    "wf05_reminder_scheduler.json": "2a778f648de7cd6ffdb2f3c45bd862bd36726c4eeb3a83bf3e793cdddc156eff",
-    "wf06_suspend_resume_cancel.json": "6db29a7a21ecdb2438377cd2862eac98ea1c9e678849875c6b12b5371a43e69f",
-    "wf07_handoff_readiness.json": "4ddcb203bdd8ab458e49d71a87fcb1e58d138caf29cb0e51b70db4ae5722b964",
+    "wf05_reminder_scheduler.json": "d9876dd7f5e37b1c4b48eab619f3fa2ccc719b4e46fa20d1bae5be4c2c2d2ddc",
+    "wf06_suspend_resume_cancel.json": "90aca1859eaff7a6f6ecaf0ab5cbe5590ef8e343f2c678196da4d87af4d84fbd",
+    "wf07_handoff_readiness.json": "51f36011661e2fd84a3f1ef16fe0c0b6ec875c07e0e8e8d568794e96a3ff2a2a",
     "wf08_staff_intake_form.json": "63a61b2ed1ba8e3dd6abe3bcfeae7301536235e63cafecb462e7a8756e599ad5"
   },
-  "git_sha": "bcdcca6c152945d8ddff4cceb038894443436cb1",
-  "git_tag": "v1.3.3"
+  "git_sha": "501240ee11f94c5f25e21d3d0923721c0b086b41",
+  "git_tag": null,
+  "acceptance_status": "Pending live n8n, SMTP mailbox, and SAFI operator verification. Historical evidence retains its original Git SHA."
 }

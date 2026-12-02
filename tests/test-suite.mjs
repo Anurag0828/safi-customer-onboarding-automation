@@ -285,6 +285,8 @@ async function runTests() {
     });
     assert.equal(updInProg.status, 200);
     caseARev = updInProg.json.revision;
+    const activeReminder = await api('POST', 'safi/reminders/run', { case_id: caseA });
+    assert.equal(activeReminder.json.results?.[0]?.status, 'SUPPRESSED_STATE_IN_PROGRESS');
 
     // Confirm delivery_state stayed SENT (API 200 never auto-marks DELIVERED_VERIFIED)
     const stAfterInv = await api('GET', `safi/cases/status?case_id=${encodeURIComponent(caseA)}`);
@@ -405,42 +407,18 @@ async function runTests() {
     record('A06', 'FAIL', 'Optimistic concurrency and append-only evidence enforced', err.message);
   }
 
-  // --- A07: Reminder sent & replay of same notification_key cannot duplicate send ---
+  // --- A07: Staff must verify a real invitation before scheduled delivery is eligible ---
   try {
-    const cooldownWaitMs = Math.min(Number(process.env.REMINDER_COOLDOWN_SECONDS || 15) * 1000 + 1000, 17000);
-    await sleep(cooldownWaitMs);
-
-    const rem1 = await api('POST', 'safi/reminders/run', { case_id: caseA, actor: 'test-staff-1' });
-    assert.equal(rem1.status, 200, `Reminder run failed: ${JSON.stringify(rem1)}`);
-    const r1 = rem1.json.results?.[0];
-    let sentNotifId = r1?.notification_id || null;
-    if (r1?.status === 'SUPPRESSED_COOLDOWN' || r1?.status === 'SUPPRESSED_NOT_DUE') {
-      const stRem = await api('GET', `safi/cases/status?case_id=${encodeURIComponent(caseA)}`);
-      const cronSent = stRem.json.case?.notifications?.find((n) => n.purpose === 'REMINDER' && n.delivery_state === 'SENT');
-      assert.ok(cronSent, `Expected SENT reminder from cron or webhook, got ${JSON.stringify(rem1.json)}`);
-      sentNotifId = cronSent.notification_id;
-    } else {
-      assert.equal(r1?.status, 'SENT', `Expected SENT reminder, got ${JSON.stringify(rem1.json)}`);
-    }
-
-    // Replay same notification_key
-    const replayKey = `${caseA}:aws_readiness:REMINDER:1`;
-    const remReplay = await api('POST', 'safi/reminders/run', {
-      case_id: caseA,
-      replay_notification_key: replayKey,
-      actor: 'test-staff-1'
-    });
-    assert.equal(remReplay.status, 200);
-    assert.equal(remReplay.json.results?.[0]?.status, 'ALREADY_CLAIMED');
-
-    if (!realSmtp) {
-      record('A07', 'BLOCKED', 'Real reminder reaches eligible mailbox and replay blocked', `Replay blocked (ALREADY_CLAIMED), but real SMTP credentials are not configured in .env so actual external mailbox receipt is BLOCKED.`, { notification_id: sentNotifId });
-    } else {
-      record('A07', 'PENDING_MAILBOX_CONFIRMATION', 'Reminder dispatched via configured SMTP (SENT) and replay of same notification_key blocked (ALREADY_CLAIMED); confirm inbox receipt manually per SOW 5.3', `Dispatched reminder ${sentNotifId}; replay returned ALREADY_CLAIMED; inbox confirmation pending manual check`, { notification_id: sentNotifId });
-    }
+    const blocked = await api('POST', 'safi/reminders/run', { case_id: caseA });
+    assert.equal(blocked.status, 200);
+    assert.equal(blocked.json.results?.[0]?.status, 'INVITATION_RECEIPT_REQUIRED');
+    const after = await api('GET', `safi/cases/status?case_id=${encodeURIComponent(caseA)}`);
+    assert.equal(after.json.case.notifications.filter(n => n.purpose === 'REMINDER').length, 0);
+    record('A07', realSmtp ? 'PENDING_MAILBOX_CONFIRMATION' : 'BLOCKED',
+      'Real scheduled reminder reaches a verified mailbox and its key cannot send twice',
+      'Unverified invitation suppressed. Complete the mailbox, scheduler, and replay steps in the SAFI drill.');
   } catch (err) {
-    const detail = err.cause ? `${err.message} (${err.cause.message || err.cause})` : err.message;
-    record('A07', 'FAIL', 'Reminder delivery and idempotent replay guard work', detail);
+    record('A07', 'FAIL', 'Unverified invitation suppresses reminders', err.message);
   }
 
   // --- A08: Suppression (suspended/opt-out), DELIVERY_UNKNOWN timeout handling, zero secret leaks ---
@@ -691,10 +669,11 @@ async function runTests() {
     const invCap = await api('POST', 'safi/cases/invite', { case_id: capCase, expected_revision: 1, actor: 'test-staff-1' });
     assert.equal(invCap.status, 200);
 
-    // Seed 3 historical reminder rows directly via onboarding_claim_notification, then verify 4th attempt is suppressed
-    for (let seq = 1; seq <= 3; seq += 1) {
-      psqlOnboarding(`SELECT * FROM onboarding_claim_notification('${capCase}:acknowledgements:REMINDER:${seq}', '${capCase}', 'REMINDER', 'acknowledgements', ${seq}, 6, 'test-cap');`);
-    }
+    // Synthetic history for this limit check only. No mailbox receipt is asserted.
+    psqlOnboarding(`UPDATE cases SET state='AWAITING_CUSTOMER', pending_step='aws_readiness', due_at=now() WHERE case_id='${capCase}';
+      INSERT INTO notifications(notification_key,case_id,purpose,pending_step,sequence,recipient_reference,template_id,delivery_state)
+      SELECT '${capCase}:aws_readiness:REMINDER:' || i, case_id,'REMINDER','aws_readiness',i,contact_reference,6,'SENT'
+      FROM cases CROSS JOIN generate_series(1,3) i WHERE case_id='${capCase}';`);
     const overLimit = await api('POST', 'safi/reminders/run', { case_id: capCase });
     assert.equal(overLimit.json.results?.[0]?.status, 'SUPPRESSED_OVER_LIMIT');
     record('N04', 'PASS', 'Reminder sequence beyond max 3 is suppressed', `4th reminder attempt on ${capCase} returned SUPPRESSED_OVER_LIMIT`);

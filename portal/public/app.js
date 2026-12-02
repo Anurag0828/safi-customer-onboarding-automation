@@ -128,11 +128,19 @@ async function selectCase(caseId) {
   if (state.selectedCaseId !== caseId) {
     state.chatHistory = [];
   }
+  if (state.selectedCaseId !== caseId) {
+    state.selectedCase = null;
+    renderCaseDetail();
+    document.getElementById('chat-messages').replaceChildren();
+    appendChatMessage('assistant', 'Ask about the outstanding checklist items, customer reminders, or handoff readiness.');
+  }
   state.selectedCaseId = caseId;
   document.getElementById('guards-case-id').textContent = caseId;
   renderCaseList();
   const r = await api(`/api/cases/${encodeURIComponent(caseId)}`);
+  if (state.selectedCaseId !== caseId) return;
   if (!r.ok || !r.json.case) return toast('Could not load case details', true);
+  const changedStage = state.selectedCase?.state !== r.json.case.state;
   state.selectedCase = r.json.case;
   const idx = state.cases.findIndex((c) => c.case_id === caseId);
   if (idx >= 0) {
@@ -140,6 +148,7 @@ async function selectCase(caseId) {
     renderCaseList();
   }
   renderCaseDetail();
+  if (changedStage) document.querySelector('.detail-panel').scrollTop = 0;
 }
 
 function renderCaseList() {
@@ -206,13 +215,16 @@ function renderCaseDetail() {
   // Lifecycle stepper
   const stages = ['NEW', 'INVITED', 'IN_PROGRESS', 'AWAITING_CUSTOMER', 'AWAITING_SAFI', 'READY_FOR_TECHNICAL_HANDOFF'];
   const displayState = c.state === 'SUSPENDED' ? c.suspended_from_state : c.state;
-  const effectiveIdx = stages.indexOf(displayState);
+  const visited = new Set((c.evidence || []).flatMap(e => [e.details?.from_state, e.details?.to_state]));
+  visited.add('NEW');
+  const labels = ['Intake', 'Invited', 'In progress', 'Customer reply', 'Staff review', 'Handoff'];
+  updateCaseBrief(c);
   document.getElementById('lifecycle-stepper').innerHTML = stages
     .map((st, idx) => {
       let cls = 'step-box';
-      if (effectiveIdx > idx || (c.state === 'READY_FOR_TECHNICAL_HANDOFF' && idx === 4)) cls += ' done';
-      else if (effectiveIdx === idx) cls += ' current';
-      return `<div class="${cls}">${esc(st.replace(/_/g, ' '))}</div>`;
+      if (displayState === st) cls += ' current';
+      else if (visited.has(st)) cls += ' done';
+      return `<div class="${cls}">${labels[idx]}</div>`;
     })
     .join('');
 
@@ -220,10 +232,7 @@ function renderCaseDetail() {
   const terminal = c.state === 'CANCELLED' || c.state === 'READY_FOR_TECHNICAL_HANDOFF';
   const locked = terminal || c.state === 'SUSPENDED';
   document.getElementById('btn-send-invite').disabled = c.state !== 'NEW';
-  const reminderReason = reminderEligibilityReason(c);
-  const reminderButton = document.getElementById('btn-run-reminder');
-  reminderButton.disabled = Boolean(reminderReason);
-  reminderButton.title = reminderReason || 'Run the due reminder for this eligible case.';
+  renderReminderStatus(c);
   document.getElementById('btn-suspend-resume').textContent = c.state === 'SUSPENDED' ? 'Resume case' : 'Suspend case';
   document.getElementById('btn-suspend-resume').disabled = terminal;
   document.getElementById('btn-cancel-case').disabled = terminal;
@@ -240,13 +249,11 @@ function renderCaseDetail() {
   document.getElementById('btn-wf04-proposal').disabled = locked || !state.overview?.config?.ai_configured;
   document.getElementById('btn-toggle-optout').textContent = c.opt_out_flag ? 'Re-enable emails' : 'Stop emails';
 
-  const remPill = document.getElementById('detail-reminder-status');
-  remPill.textContent = reminderReason ? `Reminders unavailable · ${reminderReason}` : 'Reminder is due';
-  remPill.className = `badge ${reminderReason ? 'neutral' : 'INVITED'}`;
-
   document.getElementById('update-pending-step').value = c.pending_step || 'aws_readiness';
   document.getElementById('update-next-action').value = c.next_action || '';
   document.getElementById('update-target-state').value = '__AUTO__';
+  document.getElementById('followup-due').value = '';
+  document.getElementById('due-field').hidden = true;
   document.getElementById('update-pending-step').disabled = locked;
   document.getElementById('update-next-action').disabled = locked;
   document.getElementById('update-target-state').disabled = locked;
@@ -340,11 +347,55 @@ function allChecklistReady(c) {
   return gatesOk && Boolean(nta.defined) && Boolean(nta.verified_by_staff) && Boolean(String(nta.summary || '').trim());
 }
 
+function receiptVerified(c) {
+  return (c.notifications || []).some(n => n.purpose === 'INVITATION' && n.delivery_state === 'DELIVERED_VERIFIED' && n.evidence_reference?.trim());
+}
+
+function updateCaseBrief(c) {
+  const target = document.getElementById('update-target-state');
+  const receipt = receiptVerified(c);
+  const invite = (c.notifications || []).find(n => n.purpose === 'INVITATION' && ['SENT','DELIVERY_UNKNOWN'].includes(n.delivery_state));
+  const edit = value => {
+    target.value = value;
+    target.dispatchEvent(new Event('change'));
+    document.getElementById('update-next-action').focus();
+  };
+  const guidance = {
+    NEW: ['Invite the customer', 'Review the contact and send the onboarding invitation.'],
+    INVITED: receipt
+      ? ['Set a customer follow-up', 'Choose the outstanding step and when the customer should hear from you.', 'Set follow-up', () => edit('AWAITING_CUSTOMER')]
+      : ['Verify invitation receipt', 'Confirm delivery in the recipient mailbox and record a reference before scheduling follow-ups.', invite && 'Record receipt', () => openReconcileModal(c.case_id, invite.notification_id, invite.delivery_state)],
+    AWAITING_CUSTOMER: ['Waiting for customer information', 'When a reply arrives, record the acknowledgement and evidence below.', 'Record reply', () => edit('IN_PROGRESS')],
+    IN_PROGRESS: ['Review the customer response', 'Save the evidence received. Request missing information or submit the case for internal review.', 'Prepare SAFI review', () => edit('AWAITING_SAFI')],
+    AWAITING_SAFI: ['SAFI staff review', 'Verify the five checklist items, then approve the technical handoff.'],
+    SUSPENDED: ['Case paused', 'Resume the case to continue onboarding.'],
+    CANCELLED: ['Case cancelled', 'The activity history is available below.'],
+    READY_FOR_TECHNICAL_HANDOFF: ['Ready for technical handoff', 'Staff approval is recorded in the activity history.']
+  };
+  const [heading, note, label, action] = guidance[c.state] || ['Review case', 'Check the latest case activity.'];
+  document.getElementById('work-heading').textContent = heading;
+  document.getElementById('work-note').textContent = note;
+  const button = document.getElementById('work-action');
+  button.hidden = !label;
+  button.textContent = label || '';
+  button.onclick = action || null;
+}
+
+function renderReminderStatus(c) {
+  const reason = reminderEligibilityReason(c);
+  const button = document.getElementById('btn-run-reminder');
+  button.disabled = Boolean(reason);
+  button.title = reason || 'Run the due reminder for this eligible case.';
+  const badge = document.getElementById('detail-reminder-status');
+  badge.textContent = reason ? `Reminders · ${reason}` : 'Reminder is due';
+  badge.className = `badge ${reason ? 'neutral' : 'INVITED'}`;
+}
+
 function reminderEligibilityReason(c) {
-  if (!['INVITED', 'AWAITING_CUSTOMER'].includes(c.state)) {
-    return c.state === 'IN_PROGRESS' ? 'not sent during active staff work' : `case is ${c.state}`;
-  }
+  if (c.state === 'INVITED' && !receiptVerified(c)) return 'invitation receipt needs verification';
+  if (c.state !== 'AWAITING_CUSTOMER') return 'only scheduled while awaiting the customer';
   if (!c.authorized_contact_flag || c.opt_out_flag) return 'contact is not eligible';
+  if (!receiptVerified(c)) return 'invitation receipt needs verification';
   const notifications = c.notifications || [];
   if (notifications.some((n) => n.pending_step === c.pending_step && n.delivery_state === 'DELIVERY_UNKNOWN')) {
     return 'delivery needs staff reconciliation';
@@ -352,6 +403,7 @@ function reminderEligibilityReason(c) {
   const activeStates = ['CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN'];
   const reminders = notifications.filter((n) => n.purpose === 'REMINDER' && n.pending_step === c.pending_step && activeStates.includes(n.delivery_state));
   const max = Number(state.overview?.config?.reminder_max_count || 3);
+  if (reminders.some(n => n.delivery_state === 'CLAIMED')) return 'a send is already pending';
   if (reminders.length >= max) return 'reminder limit reached';
   if (!c.due_at) return 'no due date is set';
   const due = new Date(c.due_at);
@@ -359,7 +411,7 @@ function reminderEligibilityReason(c) {
   if (due.getTime() > Date.now()) return `scheduled for ${due.toLocaleString()}`;
   const cooldown = Number(state.overview?.config?.reminder_cooldown_seconds || 86400);
   const latest = reminders.reduce((found, item) => {
-    const at = new Date(item.created_at);
+    const at = new Date(item.updated_at || item.created_at);
     return !Number.isNaN(at.getTime()) && (!found || at > found) ? at : found;
   }, null);
   if (latest && Date.now() - latest.getTime() < cooldown * 1000) return 'cooldown is active';
@@ -539,7 +591,7 @@ async function sendChatPrompt(text) {
         );
       }
     };
-  } else if (type === 'RUN_REMINDER' && state.selectedCase) {
+  } else if (type === 'RUN_REMINDER' && state.selectedCase && !reminderEligibilityReason(state.selectedCase)) {
     btnCfg = {
       label: label || 'Run Reminder Check (WF05)',
       onClick: async (btn) => {
@@ -787,6 +839,9 @@ function wireEvents() {
     await selectCase(state.selectedCaseId);
   });
 
+  document.getElementById('update-target-state').addEventListener('change', e => {
+    document.getElementById('due-field').hidden = e.target.value !== 'AWAITING_CUSTOMER';
+  });
   document.getElementById('btn-save-checklist').addEventListener('click', async () => {
     if (!state.selectedCase) return;
     const patch = {};
@@ -806,12 +861,25 @@ function wireEvents() {
       checklist_patch: patch
     };
     const ts = document.getElementById('update-target-state').value;
+    const newEvidence = Object.entries(patch).some(([key,item]) => {
+      const old = state.selectedCase.checklist?.[key] || {};
+      return Object.entries(item).some(([field,value]) => value !== old[field] && Boolean(value));
+    });
+    if (state.selectedCase.state === 'AWAITING_CUSTOMER' && (ts === '__AUTO__' || ts === 'IN_PROGRESS') && !newEvidence)
+      return toast('Record the customer response in the checklist before starting staff work.', true);
     if (ts === '__AUTO__') {
       if (['INVITED', 'AWAITING_CUSTOMER'].includes(state.selectedCase.state)) {
         body.target_state = 'IN_PROGRESS';
       }
     } else if (ts) {
       body.target_state = ts;
+    }
+    if (body.target_state === 'AWAITING_CUSTOMER') {
+      if (!receiptVerified(state.selectedCase)) return toast('Verify invitation receipt before scheduling a follow-up.', true);
+      const due = new Date(document.getElementById('followup-due').value);
+      if (!(due.getTime() > Date.now())) return toast('Choose a future follow-up date and time.', true);
+      body.due_at = due.toISOString();
+      if (!body.next_action || body.pending_step === 'invitation') return toast('Choose an outstanding checklist step and describe what is needed.', true);
     }
     if (state.selectedCase.state === 'INVITED' && ['IN_PROGRESS', 'AWAITING_CUSTOMER', 'AWAITING_SAFI'].includes(body.target_state)) {
       const hasNewAcknowledgement = Object.entries(patch).some(([key, item]) => {
@@ -821,7 +889,7 @@ function wireEvents() {
       });
       const stepAdvanced = body.pending_step !== state.selectedCase.pending_step
         || (body.next_action && body.next_action !== state.selectedCase.next_action);
-      if (!hasNewAcknowledgement && !stepAdvanced) {
+      if (!hasNewAcknowledgement && !stepAdvanced && !body.due_at) {
         return toast('Record a customer acknowledgement with its evidence, or move the pending step / next action forward before starting work.', true);
       }
     }
@@ -988,4 +1056,5 @@ function wireEvents() {
 document.addEventListener('DOMContentLoaded', () => {
   wireEvents();
   checkAuth();
+  setInterval(() => { if (state.selectedCase) renderReminderStatus(state.selectedCase); }, 10000);
 });

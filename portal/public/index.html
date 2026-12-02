@@ -114,12 +114,16 @@
           </div>
 
           <!-- 5-Step Progress Stepper -->
+          <section class="case-brief" aria-labelledby="work-heading">
+            <div><h2 id="work-heading"></h2><p id="work-note"></p></div>
+            <button type="button" class="btn" id="work-action" hidden></button>
+          </section>
           <div id="lifecycle-stepper" class="stepper"></div>
 
           <!-- Action Toolbar -->
           <div class="action-bar">
             <button id="btn-send-invite" class="btn primary">Send invitation</button>
-            <button id="btn-run-reminder" class="btn secondary" title="Only available for due cases waiting on a customer">Check reminder eligibility</button>
+            <button id="btn-run-reminder" class="btn secondary" title="Only available for due cases waiting on a customer">Send due reminder</button>
             <button id="btn-suspend-resume" class="btn ghost">Suspend case</button>
             <button id="btn-cancel-case" class="btn danger-outline">Cancel case</button>
             <button id="btn-approve-handoff" class="btn success">Approve technical handoff</button>
@@ -147,16 +151,17 @@
               </div>
             </div>
             <div class="state-advance-row">
-              <label>Target State
+              <label>After saving
                 <select id="update-target-state">
                   <option value="__AUTO__">Continue onboarding when progress is recorded</option>
                   <option value="">Keep Current State</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="AWAITING_CUSTOMER">AWAITING_CUSTOMER</option>
-                  <option value="AWAITING_SAFI">AWAITING_SAFI</option>
+                  <option value="IN_PROGRESS">Work on customer response</option>
+                  <option value="AWAITING_CUSTOMER">Wait for customer information</option>
+                  <option value="AWAITING_SAFI">Send to SAFI for review</option>
                 </select>
               </label>
-              <label>Pending Step
+              <label id="due-field" hidden>Follow-up due (local time)<input type="datetime-local" id="followup-due" /></label>
+              <label>Outstanding step
                 <select id="update-pending-step">
                   <option value="invitation">invitation</option>
                   <option value="aws_readiness">aws_readiness</option>
@@ -165,7 +170,7 @@
                   <option value="handoff">handoff</option>
                 </select>
               </label>
-              <label class="grow">Next Action Label
+              <label class="grow">Next action
                 <input id="update-next-action" type="text" maxlength="200" placeholder="Harmless next action label" />
               </label>
             </div>
@@ -281,7 +286,7 @@
     <main id="tab-evidence" class="tab-view hidden single-scroll">
       <div class="evidence-notice">
         <strong>Evidence is tied to a recorded source revision.</strong>
-        <span>It describes the commit shown in the manifest; local source edits are not marked as tested until the operator reruns the suite and refreshes the evidence.</span>
+        <span>The test report records the revision actually exercised. Recheck scheduled delivery with approved test mailboxes before signing off on this build.</span>
       </div>
       <div class="evidence-top-grid">
         <div class="card">

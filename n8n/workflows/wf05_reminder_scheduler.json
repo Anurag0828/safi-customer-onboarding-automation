@@ -11,7 +11,12 @@
       "position": [160, 140],
       "parameters": {
         "rule": {
-          "interval": [{ "field": "minutes", "minutesInterval": 1 }]
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
         }
       }
     },
@@ -64,7 +69,7 @@
       "position": [620, 250],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH cfg AS (\n  SELECT coalesce((SELECT value::integer FROM app_settings WHERE key = 'listmonk_template_reminder_id'), 0) AS template_id,\n         $2::integer AS cooldown_sec,\n         $3::integer AS max_rem\n),\neligible AS (\n  SELECT\n    c.case_id, c.contact_reference, c.business_name, c.pending_step, c.next_action, c.state, c.revision,\n    c.authorized_contact_flag, c.opt_out_flag, c.due_at,\n    cfg.template_id, cfg.cooldown_sec, cfg.max_rem,\n    coalesce((\n      SELECT count(*) FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.purpose = 'REMINDER'\n        AND n.delivery_state IN ('CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN')\n    ), 0)::integer AS sent_count,\n    (SELECT max(n.created_at) FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.purpose = 'REMINDER'\n        AND n.delivery_state IN ('CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN')\n    ) AS last_rem_at,\n    EXISTS (\n      SELECT 1 FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.delivery_state = 'DELIVERY_UNKNOWN'\n    ) AS has_unknown\n  FROM cases c, cfg\n  WHERE ($1::text IS NULL OR c.case_id = $1)\n)\nSELECT * FROM eligible\nWHERE ($1::text IS NOT NULL) OR (\n  state IN ('INVITED', 'AWAITING_CUSTOMER')\n  AND authorized_contact_flag = true\n  AND opt_out_flag = false\n  AND has_unknown = false\n  AND sent_count < max_rem\n  AND due_at IS NOT NULL\n  AND due_at <= now()\n  AND (last_rem_at IS NULL OR last_rem_at <= now() - make_interval(secs => cooldown_sec))\n);",
+        "query": "WITH cfg AS (\n  SELECT coalesce((SELECT value::integer FROM app_settings WHERE key = 'listmonk_template_reminder_id'), 0) AS template_id,\n         $2::integer AS cooldown_sec,\n         $3::integer AS max_rem\n),\neligible AS (\n  SELECT\n    c.case_id, c.contact_reference, c.business_name, c.pending_step, c.next_action, c.state, c.revision,\n    c.authorized_contact_flag, c.opt_out_flag, c.due_at,\n    EXISTS (SELECT FROM notifications i WHERE i.case_id = c.case_id AND i.purpose = 'INVITATION'\n      AND i.delivery_state = 'DELIVERED_VERIFIED' AND nullif(trim(i.evidence_reference),'') IS NOT NULL) AS receipt_verified,\n    cfg.template_id, cfg.cooldown_sec, cfg.max_rem,\n    coalesce((\n      SELECT count(*) FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.purpose = 'REMINDER'\n        AND n.delivery_state IN ('CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN')\n    ), 0)::integer AS sent_count,\n    (SELECT max(n.updated_at) FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.purpose = 'REMINDER'\n        AND n.delivery_state IN ('CLAIMED', 'SENT', 'DELIVERED_VERIFIED', 'DELIVERY_UNKNOWN')\n    ) AS last_rem_at,\n    EXISTS (\n      SELECT 1 FROM notifications n\n      WHERE n.case_id = c.case_id AND n.pending_step = c.pending_step AND n.delivery_state = 'DELIVERY_UNKNOWN'\n    ) AS has_unknown\n  FROM cases c, cfg\n  WHERE ($1::text IS NULL OR c.case_id = $1)\n)\nSELECT * FROM eligible\nWHERE ($1::text IS NOT NULL) OR (\n  state = 'AWAITING_CUSTOMER' AND receipt_verified\n  AND authorized_contact_flag = true\n  AND opt_out_flag = false\n  AND has_unknown = false\n  AND sent_count < max_rem\n  AND due_at IS NOT NULL\n  AND due_at <= now()\n  AND (last_rem_at IS NULL OR last_rem_at <= now() - make_interval(secs => cooldown_sec))\n);",
         "options": {
           "queryReplacement": "={{ [ $json.case_id, Number($env.REMINDER_COOLDOWN_SECONDS || 86400), Number($env.REMINDER_MAX_COUNT || 3) ] }}"
         }
@@ -74,7 +79,8 @@
           "id": "safi-onboarding-postgres",
           "name": "SAFI Onboarding Postgres"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "id": "wf05-prepare-claims",
@@ -83,7 +89,7 @@
       "typeVersion": 2,
       "position": [860, 250],
       "parameters": {
-        "jsCode": "const triggerMeta = $('Tag Webhook Trigger').isExecuted ? $('Tag Webhook Trigger').first().json : $('Tag Cron Trigger').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nconst allowlist = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst maxCount = Number($env.REMINDER_MAX_COUNT || 3);\nconst cooldownSec = Number($env.REMINDER_COOLDOWN_SECONDS || 86400);\n\nif (rows.length === 0) {\n  return [{ json: { action: 'NONE', fromWebhook: triggerMeta.fromWebhook, results: [] } }];\n}\n\nconst out = [];\nfor (const c of rows) {\n  const nextSeq = Number(c.sent_count || 0) + 1;\n  const notifKey = triggerMeta.replay_notification_key || `${c.case_id}:${c.pending_step}:REMINDER:${nextSeq}`;\n  const recipient = String(c.contact_reference || '').trim().toLowerCase();\n\n  if (!['INVITED', 'AWAITING_CUSTOMER'].includes(c.state)) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: `SUPPRESSED_STATE_${c.state}` } });\n    continue;\n  }\n  if (!c.due_at) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_NO_DUE_DATE' } });\n    continue;\n  }\n  if (!c.authorized_contact_flag || c.opt_out_flag) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_OPT_OUT' } });\n    continue;\n  }\n  if (c.has_unknown) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'BLOCKED_DELIVERY_UNKNOWN' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && nextSeq > maxCount) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_OVER_LIMIT' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && new Date(c.due_at).getTime() > Date.now()) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_NOT_DUE' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && c.last_rem_at) {\n    const elapsed = (Date.now() - new Date(c.last_rem_at).getTime()) / 1000;\n    if (elapsed < cooldownSec) {\n      out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_COOLDOWN' } });\n      continue;\n    }\n  }\n  if (!allowlist.includes(recipient)) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'NOT_ALLOWLISTED' } });\n    continue;\n  }\n\n  out.push({\n    json: {\n      action: 'CLAIM',\n      fromWebhook: triggerMeta.fromWebhook,\n      case_id: c.case_id,\n      revision: c.revision,\n      actor: triggerMeta.actor,\n      recipient: c.contact_reference,\n      business_name: c.business_name,\n      pending_step: c.pending_step,\n      next_action: c.next_action,\n      template_id: Number(c.template_id),\n      sequence: nextSeq,\n      max_count: maxCount,\n      cooldown_sec: cooldownSec,\n      notification_key: notifKey\n    }\n  });\n}\nreturn out;"
+        "jsCode": "const triggerMeta = $('Tag Webhook Trigger').isExecuted ? $('Tag Webhook Trigger').first().json : $('Tag Cron Trigger').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.case_id);\nconst allowlist = String($env.ALLOWED_TEST_RECIPIENTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst maxCount = Number($env.REMINDER_MAX_COUNT || 3);\nconst cooldownSec = Number($env.REMINDER_COOLDOWN_SECONDS || 86400);\n\nif (rows.length === 0) {\n  return [{ json: { action: 'NONE', fromWebhook: triggerMeta.fromWebhook, results: [] } }];\n}\n\nconst out = [];\nfor (const c of rows) {\n  const nextSeq = Number(c.sent_count || 0) + 1;\n  const notifKey = triggerMeta.replay_notification_key || `${c.case_id}:${c.pending_step}:REMINDER:${nextSeq}`;\n  const recipient = String(c.contact_reference || '').trim().toLowerCase();\n\n  if (c.state !== 'AWAITING_CUSTOMER') {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: `SUPPRESSED_STATE_${c.state}` } });\n    continue;\n  }\n  if (!c.due_at) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_NO_DUE_DATE' } });\n    continue;\n  }\n  if (!c.authorized_contact_flag || c.opt_out_flag) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_OPT_OUT' } });\n    continue;\n  }\n  if (c.has_unknown) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'BLOCKED_DELIVERY_UNKNOWN' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && nextSeq > maxCount) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_OVER_LIMIT' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && new Date(c.due_at).getTime() > Date.now()) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_NOT_DUE' } });\n    continue;\n  }\n  if (!triggerMeta.replay_notification_key && c.last_rem_at) {\n    const elapsed = (Date.now() - new Date(c.last_rem_at).getTime()) / 1000;\n    if (elapsed < cooldownSec) {\n      out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'SUPPRESSED_COOLDOWN' } });\n      continue;\n    }\n  }\n  if (!c.receipt_verified) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'INVITATION_RECEIPT_REQUIRED' } });\n    continue;\n  }\n  if (!allowlist.includes(recipient)) {\n    out.push({ json: { action: 'SKIP', fromWebhook: triggerMeta.fromWebhook, case_id: c.case_id, reason: 'NOT_ALLOWLISTED' } });\n    continue;\n  }\n\n  out.push({\n    json: {\n      action: 'CLAIM',\n      replay: Boolean(triggerMeta.replay_notification_key),\n      fromWebhook: triggerMeta.fromWebhook,\n      case_id: c.case_id,\n      revision: c.revision,\n      actor: triggerMeta.actor,\n      recipient: c.contact_reference,\n      business_name: c.business_name,\n      pending_step: c.pending_step,\n      next_action: c.next_action,\n      template_id: Number(c.template_id),\n      sequence: nextSeq,\n      max_count: maxCount,\n      cooldown_sec: cooldownSec,\n      notification_key: notifKey\n    }\n  });\n}\nreturn out.map((item, index) => ({ ...item, pairedItem: { item: index } }));"
       }
     },
     {
@@ -94,13 +100,20 @@
       "position": [1100, 250],
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "cond-claim",
               "leftValue": "={{ $json.action }}",
               "rightValue": "CLAIM",
-              "operator": { "type": "string", "operation": "equals" }
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -115,9 +128,10 @@
       "position": [1340, 140],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM onboarding_claim_notification($1, $2, 'REMINDER', $3, $4, $5, $6);",
+        "query": "SELECT * FROM onboarding_claim_notification($1,$2,'REMINDER',$3,$4,$5,$6,$7,$8,$9);",
         "options": {
-          "queryReplacement": "={{ [ $json.notification_key, $json.case_id, $json.pending_step, $json.sequence, $json.template_id, $json.actor ] }}"
+          "queryReplacement": "={{ [ $json.notification_key, $json.case_id, $json.pending_step, $json.sequence, $json.template_id, $json.actor, $json.cooldown_sec, $json.max_count, $json.replay ] }}",
+          "queryBatching": "independently"
         }
       },
       "credentials": {
@@ -135,13 +149,20 @@
       "position": [1560, 140],
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "cond-r-claimed",
               "leftValue": "={{ $json.out_status }}",
               "rightValue": "CLAIMED",
-              "operator": { "type": "string", "operation": "equals" }
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -162,10 +183,15 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {\n  email: $('Evaluate Eligibility And Prepare Claims').first().json.recipient,\n  name: $('Evaluate Eligibility And Prepare Claims').first().json.business_name,\n  status: 'enabled',\n  lists: []\n} }}",
+        "jsonBody": "={{ {\n  email: $('Evaluate Eligibility And Prepare Claims').item.json.recipient,\n  name: $('Evaluate Eligibility And Prepare Claims').item.json.business_name,\n  status: 'enabled',\n  lists: []\n} }}",
         "options": {
           "timeout": 10000,
-          "response": { "response": { "fullResponse": true, "neverError": true } }
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         }
       },
       "credentials": {
@@ -189,10 +215,15 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {\n  subscriber_email: $('Evaluate Eligibility And Prepare Claims').first().json.recipient,\n  subscriber_name: $('Evaluate Eligibility And Prepare Claims').first().json.business_name,\n  template_id: $('Evaluate Eligibility And Prepare Claims').first().json.template_id,\n  from_email: $env.SENDER_EMAIL,\n  data: {\n    case_id: $('Evaluate Eligibility And Prepare Claims').first().json.case_id,\n    business_name: $('Evaluate Eligibility And Prepare Claims').first().json.business_name,\n    next_action: $('Evaluate Eligibility And Prepare Claims').first().json.next_action,\n    reminder_sequence: $('Evaluate Eligibility And Prepare Claims').first().json.sequence,\n    reminder_max: $('Evaluate Eligibility And Prepare Claims').first().json.max_count\n  },\n  content_type: 'html'\n} }}",
+        "jsonBody": "={{ {\n  subscriber_email: $('Evaluate Eligibility And Prepare Claims').item.json.recipient,\n  subscriber_name: $('Evaluate Eligibility And Prepare Claims').item.json.business_name,\n  template_id: $('Evaluate Eligibility And Prepare Claims').item.json.template_id,\n  from_email: $env.SENDER_EMAIL,\n  data: {\n    case_id: $('Evaluate Eligibility And Prepare Claims').item.json.case_id,\n    business_name: $('Evaluate Eligibility And Prepare Claims').item.json.business_name,\n    next_action: $('Evaluate Eligibility And Prepare Claims').item.json.next_action,\n    reminder_sequence: $('Evaluate Eligibility And Prepare Claims').item.json.sequence,\n    reminder_max: $('Evaluate Eligibility And Prepare Claims').item.json.max_count\n  },\n  content_type: 'html'\n} }}",
         "options": {
           "timeout": 10000,
-          "response": { "response": { "fullResponse": true, "neverError": true } }
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
         }
       },
       "credentials": {
@@ -209,7 +240,8 @@
       "typeVersion": 2,
       "position": [2000, 60],
       "parameters": {
-        "jsCode": "const resp = $input.first().json;\nconst item = $('Evaluate Eligibility And Prepare Claims').first().json;\nconst claim = $('Claim Reminder Notification').first().json;\nconst sc = resp.statusCode;\nconst hasErr = Boolean(resp.error) || !sc || sc >= 500;\nlet outcome = 'DELIVERY_UNKNOWN';\nif (!hasErr && sc >= 200 && sc < 300) outcome = 'SENT';\nelse if (!hasErr && sc >= 400 && sc < 500) outcome = 'FAILED_PRE_SEND';\nconst nextDue = new Date(Date.now() + item.cooldown_sec * 1000).toISOString();\nreturn [{ json: {\n  fromWebhook: item.fromWebhook,\n  notification_id: claim.out_notification_id,\n  case_id: item.case_id,\n  revision: item.revision,\n  actor: item.actor,\n  outcome,\n  nextDue,\n  meta: { statusCode: sc || null, accepted: outcome === 'SENT', err: resp.error ? String(resp.error.message || resp.error) : null }\n} }];"
+        "jsCode": "const resp = $json;\nconst item = $('Evaluate Eligibility And Prepare Claims').item.json;\nconst claim = $('Claim Reminder Notification').item.json;\nconst sc = resp.statusCode;\nconst hasErr = Boolean(resp.error) || !sc || sc >= 500;\nlet outcome = 'DELIVERY_UNKNOWN';\nif (!hasErr && sc >= 200 && sc < 300) outcome = 'SENT';\nelse if (!hasErr && sc >= 400 && sc < 500) outcome = 'FAILED_PRE_SEND';\nreturn { json: {\n  fromWebhook: item.fromWebhook,\n  notification_id: claim.out_notification_id,\n  case_id: item.case_id,\n  revision: item.revision,\n  actor: item.actor,\n  outcome,\n  meta: { statusCode: sc || null, accepted: outcome === 'SENT', err: resp.error ? String(resp.error.message || resp.error) : null }\n} };",
+        "mode": "runOnceForEachItem"
       }
     },
     {
@@ -220,9 +252,10 @@
       "position": [2220, 60],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT record_id FROM onboarding_record_notification_outcome($1::uuid, $5, $2, $3::jsonb, $6, $7, CASE WHEN $2 = 'SENT' THEN $4::timestamptz ELSE NULL END);",
+        "query": "SELECT record_id FROM onboarding_record_notification_outcome($1::uuid, $4, $2, $3::jsonb, $5, $6, NULL);",
         "options": {
-          "queryReplacement": "={{ [ $json.notification_id, $json.outcome, JSON.stringify($json.meta), $json.nextDue, $json.case_id, $json.actor, $json.revision ] }}"
+          "queryReplacement": "={{ [ $json.notification_id, $json.outcome, JSON.stringify($json.meta), $json.case_id, $json.actor, $json.revision ] }}",
+          "queryBatching": "independently"
         }
       },
       "credentials": {
@@ -239,7 +272,8 @@
       "typeVersion": 2,
       "position": [2440, 60],
       "parameters": {
-        "jsCode": "const o = $('Classify Reminder Outcome').first().json;\nreturn [{ json: { fromWebhook: o.fromWebhook, status: o.outcome, case_id: o.case_id, notification_id: o.notification_id, evidence_record_id: $input.first().json.record_id } }];"
+        "jsCode": "const o = $('Classify Reminder Outcome').item.json;\nreturn { json: { fromWebhook: o.fromWebhook, status: o.outcome, case_id: o.case_id, notification_id: o.notification_id, evidence_record_id: $json.record_id } };",
+        "mode": "runOnceForEachItem"
       }
     },
     {
@@ -249,7 +283,8 @@
       "typeVersion": 2,
       "position": [1780, 340],
       "parameters": {
-        "jsCode": "const item = $('Evaluate Eligibility And Prepare Claims').first().json;\nconst claim = $('Claim Reminder Notification').isExecuted ? $('Claim Reminder Notification').first().json : null;\nreturn [{ json: {\n  fromWebhook: item.fromWebhook,\n  status: claim ? claim.out_status : (item.reason || 'NO_ELIGIBLE_CASES'),\n  case_id: item.case_id || null,\n  existing_state: claim?.out_existing_state || null\n} }];"
+        "jsCode": "const item = $('Evaluate Eligibility And Prepare Claims').item.json;\nconst claim = $json.out_status ? $json : null;\nreturn { json: {\n  fromWebhook: item.fromWebhook,\n  status: claim ? claim.out_status : (item.reason || 'NO_ELIGIBLE_CASES'),\n  case_id: item.case_id || null,\n  existing_state: claim?.out_existing_state || null\n} };",
+        "mode": "runOnceForEachItem"
       }
     },
     {
@@ -260,13 +295,21 @@
       "position": [2660, 220],
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "cond-wh",
               "leftValue": "={{ $json.fromWebhook }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -282,39 +325,201 @@
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ { results: $input.all().map(i => i.json) } }}",
-        "options": { "responseCode": 200 }
+        "options": {
+          "responseCode": 200
+        }
       }
     }
   ],
   "connections": {
-    "Reminder Schedule Trigger": { "main": [[{ "node": "Tag Cron Trigger", "type": "main", "index": 0 }]] },
-    "Run Reminders Webhook": { "main": [[{ "node": "Tag Webhook Trigger", "type": "main", "index": 0 }]] },
-    "Tag Cron Trigger": { "main": [[{ "node": "Find Eligible Due Cases", "type": "main", "index": 0 }]] },
-    "Tag Webhook Trigger": { "main": [[{ "node": "Find Eligible Due Cases", "type": "main", "index": 0 }]] },
-    "Find Eligible Due Cases": { "main": [[{ "node": "Evaluate Eligibility And Prepare Claims", "type": "main", "index": 0 }]] },
-    "Evaluate Eligibility And Prepare Claims": { "main": [[{ "node": "Should Claim?", "type": "main", "index": 0 }]] },
+    "Reminder Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Tag Cron Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Reminders Webhook": {
+      "main": [
+        [
+          {
+            "node": "Tag Webhook Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find Eligible Due Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find Eligible Due Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Eligible Due Cases": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Eligibility And Prepare Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Eligibility And Prepare Claims": {
+      "main": [
+        [
+          {
+            "node": "Should Claim?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Should Claim?": {
       "main": [
-        [{ "node": "Claim Reminder Notification", "type": "main", "index": 0 }],
-        [{ "node": "Build Skipped Result", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Claim Reminder Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Skipped Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Claim Reminder Notification": { "main": [[{ "node": "Reminder Claimed?", "type": "main", "index": 0 }]] },
+    "Claim Reminder Notification": {
+      "main": [
+        [
+          {
+            "node": "Reminder Claimed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Reminder Claimed?": {
       "main": [
-        [{ "node": "Ensure Listmonk Subscriber", "type": "main", "index": 0 }],
-        [{ "node": "Build Skipped Result", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Ensure Listmonk Subscriber",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Skipped Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Ensure Listmonk Subscriber": { "main": [[{ "node": "Listmonk Send Reminder", "type": "main", "index": 0 }]] },
-    "Listmonk Send Reminder": { "main": [[{ "node": "Classify Reminder Outcome", "type": "main", "index": 0 }]] },
-    "Classify Reminder Outcome": { "main": [[{ "node": "Record Reminder Delivery State", "type": "main", "index": 0 }]] },
-    "Record Reminder Delivery State": { "main": [[{ "node": "Build Sent Result", "type": "main", "index": 0 }]] },
-    "Build Sent Result": { "main": [[{ "node": "From Webhook?", "type": "main", "index": 0 }]] },
-    "Build Skipped Result": { "main": [[{ "node": "From Webhook?", "type": "main", "index": 0 }]] },
+    "Ensure Listmonk Subscriber": {
+      "main": [
+        [
+          {
+            "node": "Listmonk Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listmonk Send Reminder": {
+      "main": [
+        [
+          {
+            "node": "Classify Reminder Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Reminder Outcome": {
+      "main": [
+        [
+          {
+            "node": "Record Reminder Delivery State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Reminder Delivery State": {
+      "main": [
+        [
+          {
+            "node": "Build Sent Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Sent Result": {
+      "main": [
+        [
+          {
+            "node": "From Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Skipped Result": {
+      "main": [
+        [
+          {
+            "node": "From Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "From Webhook?": {
       "main": [
-        [{ "node": "Respond Reminders Result", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Respond Reminders Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     }

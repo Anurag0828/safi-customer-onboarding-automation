@@ -399,3 +399,12 @@ body { background: #f3f6fa; }
   .evidence-top-grid { grid-template-columns: 1fr; }
   .guards-grid { grid-template-columns: 1fr; }
 }
+
+.case-brief { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:16px 0 8px; padding:20px; border-radius:14px; background:linear-gradient(112deg,#113541,#18566a); color:#fff; }
+.case-brief h2 { margin:0; font-size:21px; letter-spacing:-.025em; }
+.case-brief p { margin:5px 0 0; max-width:54ch; color:#d1e8eb; }
+.case-brief button { flex-shrink:0; color:#124952; }
+.workspace-overview { padding:18px; background:#e6f1f0; border:1px solid #cbdfdd; border-radius:14px; }
+.state-advance-row [hidden], .case-brief [hidden] { display:none; }
+.step-box.current { color:#0b5864; border-color:#53a2a6; background:#e0f4f2; }
+@media(max-width:760px) { .case-brief { flex-direction:column; align-items:flex-start; } }
