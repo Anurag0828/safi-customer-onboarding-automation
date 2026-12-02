@@ -428,9 +428,10 @@ button:disabled { cursor: not-allowed; }
 .topbar .btn.ghost:hover { background: #333752; }
 
 .workspace-grid { grid-template-columns: minmax(220px, .78fr) minmax(0, 2.45fr) minmax(272px, 1fr); gap: 16px; padding: 18px clamp(12px, 2vw, 32px); }
-.workspace-overview { padding: 0 0 4px; gap: 24px; align-items: center; }
-.workspace-intro h1 { font-size: clamp(25px, 3vw, 38px); font-weight: 780; letter-spacing: -.05em; }
-.metric-strip { width: min(68%, 650px); }
+.workspace-overview { display: grid; grid-template-columns: 1fr auto 1fr; padding: 0 0 4px; gap: 20px; align-items: center; }
+.workspace-intro { min-width: 0; justify-self: start; }
+.workspace-intro h1 { font-size: clamp(24px, 2.5vw, 34px); font-weight: 780; letter-spacing: -.04em; }
+.metric-strip { width: min(620px, 100%); justify-self: center; }
 .metric-card { flex-direction: column; justify-content: center; text-align: center; gap: 4px; border-radius: 12px; min-height: 64px; font-size: 12px; background: #f9faff; }
 .metric-card strong { color: #443999; font-size: 24px; }
 .panel { min-width: 0; border-radius: 16px; }
@@ -516,6 +517,8 @@ button:disabled { cursor: not-allowed; }
 
 @media (max-width: 1120px) {
   .workspace-grid { grid-template-columns: minmax(205px, .75fr) minmax(0, 2fr); }
+  .workspace-overview { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .metric-strip { width: min(620px, 100%); }
   .sidebar { min-height: 0; max-height: 650px; }
   .case-list { max-height: 480px; }
 }
