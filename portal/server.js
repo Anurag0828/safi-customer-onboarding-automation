@@ -231,6 +231,40 @@ function hasRealAiConfigured() {
   );
 }
 
+function caseActionGuidance(c) {
+  const result = (reply, action = 'NONE', label = '') => ({
+    reply, recommended_action_type: action, recommended_action_label: label, guidance_source: 'case_state'
+  });
+
+  switch (c.state) {
+    case 'NEW':
+      return result('Send the customer invitation from this case.', 'SEND_INVITE', 'Go to invitation');
+    case 'INVITED':
+      return result(c.invitation_receipt_verified
+        ? 'Set a follow-up for the outstanding checklist step or record the customer reply.'
+        : 'Verify invitation receipt and enter a mailbox reference before setting a follow-up.');
+    case 'AWAITING_CUSTOMER':
+      return result('Record the customer reply when it arrives. While the reply is outstanding, check the Emails tab for the reminder schedule.');
+    case 'IN_PROGRESS':
+      return result(c.all_5_checklist_gates_verified
+        ? 'All five checklist requirements are verified. Choose Send to SAFI review, then Save and send to SAFI. Handoff approval becomes available after the case is Awaiting SAFI.'
+        : 'Record the customer evidence and review the checklist. Your next internal step is SAFI review.',
+      'ADVANCE_AWAITING_SAFI', 'Open SAFI review');
+    case 'AWAITING_SAFI':
+      return c.all_5_checklist_gates_verified
+        ? result('The case is Awaiting SAFI and all five requirements are verified. A staff member can now approve technical handoff.', 'APPROVE_HANDOFF', 'Go to handoff approval')
+        : result('The case is Awaiting SAFI. Verify the remaining checklist items and record their evidence before approving handoff.');
+    case 'READY_FOR_TECHNICAL_HANDOFF':
+      return result('Technical handoff has already been approved. The approval is recorded in Case activity.');
+    case 'SUSPENDED':
+      return result('The case is paused. Staff can resume it from Case actions.');
+    case 'CANCELLED':
+      return result('The case is cancelled. Its history is available in Case activity.');
+    default:
+      return result('Review the case status and checklist.');
+  }
+}
+
 async function handleAssistantChat(reqBody, actorEmail) {
   if (!hasRealAiConfigured()) {
     return {
@@ -250,9 +284,10 @@ async function handleAssistantChat(reqBody, actorEmail) {
   let contextObj = { active_case: null };
   if (caseId) {
     const st = await callN8n('GET', `safi/cases/status?case_id=${encodeURIComponent(caseId)}`);
-    if (st.status === 200 && st.json.case) {
-      contextObj.active_case = sanitizeCaseForAssistant(st.json.case);
+    if (st.status !== 200 || !st.json.case) {
+      return { status: st.status === 404 ? 404 : 502, json: { status: 'CASE_UNAVAILABLE', message: 'The saved case could not be loaded.' } };
     }
+    contextObj.active_case = sanitizeCaseForAssistant(st.json.case);
   } else {
     const listRes = await callN8n('GET', 'safi/cases/status');
     if (listRes.status === 200 && Array.isArray(listRes.json.cases)) {
@@ -330,6 +365,21 @@ async function handleAssistantChat(reqBody, actorEmail) {
     };
   }
 
+  const activeCase = contextObj.active_case;
+  const reply = String(parsed?.reply || '');
+  const requestedAction = String(parsed?.recommended_action_type || 'NONE');
+  const handoffAction = requestedAction === 'APPROVE_HANDOFF' || requestedAction === 'ADVANCE_AWAITING_SAFI';
+  const asksAboutProgress = /\b(next (step|action)|handoff|safi review|what (should|do) i do)\b/i.test(userMessage);
+  const mentionsHandoff = /\b(handoff|hand-off|hand over)\b/i.test(reply);
+  const guidance = activeCase && (asksAboutProgress || handoffAction || mentionsHandoff)
+    ? caseActionGuidance(activeCase)
+    : {
+        reply,
+        recommended_action_type: 'NONE',
+        recommended_action_label: '',
+        guidance_source: 'model'
+      };
+
   return {
     status: 200,
     json: {
@@ -338,9 +388,7 @@ async function handleAssistantChat(reqBody, actorEmail) {
       operator: actorEmail,
       state_changed: false,
       requires_staff_approval: true,
-      reply: String(parsed.reply || ''),
-      recommended_action_type: String(parsed.recommended_action_type || 'NONE'),
-      recommended_action_label: String(parsed.recommended_action_label || '')
+      ...guidance
     }
   };
 }
@@ -416,10 +464,13 @@ const server = http.createServer(async (req, res) => {
         } catch {
           dbOk = false;
         }
-        const [n8nHealth, validatorHealth, listmonkHealth] = await Promise.all([
+        const [n8nHealth, validatorHealth, listmonkHealth, customerQuestions] = await Promise.all([
           checkServiceHealth(`${N8N_INTERNAL_URL}/healthz`),
           checkServiceHealth(`${VALIDATOR_URL}/health`),
-          checkServiceHealth(`${LISTMONK_INTERNAL_URL}/health`)
+          checkServiceHealth(`${LISTMONK_INTERNAL_URL}/health`),
+          pgPool.query('SELECT item_key, question FROM onboarding_customer_questions() ORDER BY question_order')
+            .then(result => result.rows)
+            .catch(() => null)
         ]);
         const allowedRecipients = String(process.env.ALLOWED_TEST_RECIPIENTS || '')
           .split(',')
@@ -443,6 +494,7 @@ const server = http.createServer(async (req, res) => {
             reminder_max_count: Number(process.env.REMINDER_MAX_COUNT || 3),
             reminder_cron: process.env.REMINDER_CRON || '*/1 * * * *'
           },
+          customer_follow_up_questions: customerQuestions,
           manifest: readMetaJson('release-manifest.json'),
           test_report: readMetaJson('evidence/test-report.json'),
           test_summary_md: readMetaText('evidence/TEST_SUMMARY.md')
@@ -528,8 +580,10 @@ const server = http.createServer(async (req, res) => {
             actor: b.actor || sess.email
           });
           const statusAfter = await callN8n('GET', `safi/cases/status?case_id=${encodeURIComponent(caseId)}`);
+          const current = statusAfter.json?.case;
           return sendJson(res, aiR.status, {
             ...aiR.json,
+            case_guidance: current ? caseActionGuidance(sanitizeCaseForAssistant(current)) : null,
             verified_case_state: statusAfter.json?.case?.state || null,
             verified_case_revision: statusAfter.json?.case?.revision ?? null
           });

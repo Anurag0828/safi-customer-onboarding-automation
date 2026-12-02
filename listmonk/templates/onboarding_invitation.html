@@ -1,17 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>SAFI Onboarding Invitation</title></head>
-<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
-  <h2>Welcome to SAFI Customer Onboarding</h2>
-  <p>Hello {{ .Tx.Data.business_name }},</p>
-  <p>A SAFI onboarding case has been opened for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>).</p>
-  <p><strong>Current Step:</strong> {{ .Tx.Data.next_action }}</p>
-  <p>To continue your onboarding, please review and reply to your SAFI onboarding representative confirming:</p>
-  <ul>
-    <li>Your understanding of Owner-funded AWS account setup and billing/budget responsibility</li>
-    <li>Delegated IAM access rules</li>
-    <li>Your selected service needs</li>
-  </ul>
-  <p><em>Note: You have not been added to any marketing mailing list. Reply directly to SAFI staff if you wish to opt out of onboarding notices.</em></p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Please review your onboarding details</title>
+</head>
+<body style="margin:0;padding:20px 12px;background:#f3f5fa;color:#202642;font-family:Arial,sans-serif;line-height:1.5;">
+  <table role="presentation" width="100%" style="width:100%;max-width:580px;margin:auto;background:#ffffff;border:1px solid #e2e7f2;border-radius:12px;">
+    <tr><td style="padding:24px;">
+      <p style="margin:0 0 8px;color:#4a3a96;font-size:14px;font-weight:bold;">SAFI Onboarding</p>
+      <h1 style="margin:0 0 14px;font-size:23px;line-height:1.25;">Please review your onboarding details</h1>
+      <p>Hello {{ .Tx.Data.business_name }},</p>
+      <p>Please reply to confirm what your team understands and flag anything you’d like us to clarify.</p>
+      <ul style="padding-left:22px;">
+        <li>Your business will own and fund its AWS account.</li>
+        <li>Your team will manage AWS billing and budget alerts.</li>
+        <li>Any SAFI access will use approved, limited AWS permissions (delegated IAM access).</li>
+        <li>Tell us which services you’d like help with.</li>
+      </ul>
+      <p>Keep the case reference in your reply and leave out passwords and access keys.</p>
+      <p>Thank you,<br>SAFI Onboarding</p>
+      <p style="margin:18px 0 0;padding-top:12px;border-top:1px solid #e2e7f2;color:#525e73;font-size:12px;overflow-wrap:anywhere;">Case reference: {{ .Tx.Data.case_id }}</p>
+    </td></tr>
+  </table>
 </body>
 </html>

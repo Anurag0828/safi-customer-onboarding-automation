@@ -1,11 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>SAFI Technical Handoff Ready</title></head>
-<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
-  <h2>Onboarding Readiness Recorded</h2>
-  <p>Hello {{ .Tx.Data.business_name }},</p>
-  <p>SAFI staff has verified your onboarding checklist acknowledgements for <strong>{{ .Tx.Data.business_name }}</strong> (Case Reference: <code>{{ .Tx.Data.case_id }}</code>) and recorded the case as <strong>READY_FOR_TECHNICAL_HANDOFF</strong>.</p>
-  <p><strong>Next Technical Action:</strong> {{ .Tx.Data.next_action }}</p>
-  <p>Your SAFI technical team will coordinate the next stage with you directly.</p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your next onboarding step</title>
+</head>
+<body style="margin:0;padding:20px 12px;background:#f3f5fa;color:#202642;font-family:Arial,sans-serif;line-height:1.5;">
+  <table role="presentation" width="100%" style="width:100%;max-width:580px;margin:auto;background:#ffffff;border:1px solid #e2e7f2;border-radius:12px;">
+    <tr><td style="padding:24px;">
+      <p style="margin:0 0 8px;color:#4a3a96;font-size:14px;font-weight:bold;">SAFI Onboarding</p>
+      <h1 style="margin:0 0 14px;font-size:23px;line-height:1.25;">Your next onboarding step</h1>
+      <p>Hello {{ .Tx.Data.business_name }},</p>
+      <p>We’ve reviewed your onboarding information. Our technical team will contact you to coordinate the next step.</p>
+      <p>Reply to this email if your service needs have changed.</p>
+      <p>Thank you,<br>SAFI Onboarding</p>
+      <p style="margin:18px 0 0;padding-top:12px;border-top:1px solid #e2e7f2;color:#525e73;font-size:12px;overflow-wrap:anywhere;">Case reference: {{ .Tx.Data.case_id }}</p>
+    </td></tr>
+  </table>
 </body>
 </html>

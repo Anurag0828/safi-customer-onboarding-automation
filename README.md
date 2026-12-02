@@ -97,16 +97,16 @@ Run the full live & negative test suite against the running stack with one comma
 3. **Check Status (`wf03`):** `GET ${N8N_PUBLIC_URL}/webhook/safi/cases/status?case_id=<uuid>`.
 4. **Update Checklist / State / Mailbox Receipt (`wf03`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/update` with `expected_revision`, `idempotency_key`, optional `checklist_patch`, `receipt_notification_id` + `receipt_evidence_ref`, or `opt_out_flag`.
 5. **AI Next-Step Guidance (`wf04`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/ai-guidance` (read-only guidance stored in `case_evidence`; never auto-advances `cases.state`).
-6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default). A reminder is sent only when `due_at` is set and reached, the contact is eligible, and staff has verified invitation receipt with evidence, and the case is `AWAITING_CUSTOMER`. Cases in `IN_PROGRESS` never receive reminders. Cooldown and the three-reminder cap still apply. Staff can request a check with `POST ${N8N_PUBLIC_URL}/webhook/safi/reminders/run`; ineligible calls are suppressed by the workflow and by the database claim procedure.
+6. **Scheduled Reminders (`wf05`):** Runs automatically on `REMINDER_CRON` (`*/1 * * * *` default). A reminder is sent only when `due_at` is set and reached, the contact is eligible, and staff has verified invitation receipt with evidence, and the case is `AWAITING_CUSTOMER`. Cases in `IN_PROGRESS` and cases with all four customer acknowledgements recorded with evidence receive no reminders. Cooldown and the three-reminder cap still apply. Staff can request a check with `POST ${N8N_PUBLIC_URL}/webhook/safi/reminders/run`; ineligible calls are suppressed by the workflow and by the database claim procedure.
 7. **Reconcile Notification (`wf02`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/notifications/reconcile` with `{"case_id":"<id>","notification_id":"<uuid>","resolution":"DELIVERED_VERIFIED|FAILED_PRE_SEND","actor":"<staff-id>","reason":"<note>","evidence_ref":"<mailbox-msg-id>"}` (clears `DELIVERY_UNKNOWN` or records verified delivery after mailbox inspection).
 8. **Pause / Resume / Cancel (`wf06`) & Handoff Package (`wf07`):** `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/control` and `POST ${N8N_PUBLIC_URL}/webhook/safi/cases/handoff` (requires all 4 acknowledgements with non-empty `evidence_ref` + non-empty `next_technical_action.summary`).
 
 ### Staff workflow after an invitation
 
-1. In **Customer emails**, verify the invitation against the actual mailbox and enter its evidence reference.
-2. Choose **Set follow-up**, describe the outstanding customer action, choose its step and local due time, and save. Only this customer wait is eligible for a reminder.
-3. When data arrives, choose **Record reply**, enter the acknowledgement and evidence, and save. Active staff work pauses reminders.
-4. For missing information, choose **Wait for customer information** and set a fresh due time. Otherwise choose **Prepare SAFI review** and save. This queues the case for internal review.
+1. In **Emails**, verify the invitation against the actual mailbox and enter its evidence reference.
+2. Choose **Set follow-up** or **Request missing information**. The checklist previews approved questions for outstanding customer details. Enter a due time and save. When a reminder is due, the workflow checks the current checklist again and skips the send if all customer details are recorded.
+3. When the customer replies, open the original message in the approved staff mailbox. In the case, choose **Record reply**, enter the actual acknowledgements and a mailbox evidence reference, then choose **Save customer reply** in the checklist. Active staff work pauses reminders.
+4. For missing information, choose **Wait for customer information** and set a fresh due time. Otherwise choose **Send to SAFI review** and **Save and send to SAFI**. This records the move to `AWAITING_SAFI`.
 5. In staff review, verify the four acknowledgements and the next technical action. **Approve technical handoff** records the staff decision.
 
 ### Portal integration contract

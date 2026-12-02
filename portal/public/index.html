@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="portal-interface" content="safi-case-workspace-2" />
   <title>SAFI Customer Onboarding — Staff Console & AI Assistant</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=workspace-5" />
 </head>
 <body>
   <div id="login-screen" class="login-backdrop hidden">
@@ -41,13 +42,13 @@
         <span class="brand-dot"></span>
         <div>
           <div class="topbar-title">SAFI Customer Onboarding <span class="ver-tag" id="manifest-ver">v1.3.0</span></div>
-      <div class="topbar-sub">Secure case tracking · Staff-controlled customer communications</div>
+      <div class="topbar-sub">Staff workspace</div>
         </div>
       </div>
       <nav class="nav-tabs">
         <button class="nav-btn active" data-tab="workspace">Workspace</button>
         <button class="nav-btn" data-tab="guards">Safeguards</button>
-        <button class="nav-btn" data-tab="evidence">Release &amp; Evidence</button>
+        <button class="nav-btn" data-tab="evidence">Release evidence</button>
       </nav>
       <div class="topbar-right">
         <span id="operator-badge" class="operator-pill"></span>
@@ -55,20 +56,20 @@
       </div>
     </header>
 
-    <div id="toast-bar" class="toast hidden"></div>
+    <div id="toast-bar" class="toast hidden" role="status"></div>
 
     <!-- TAB 1: ONBOARDING WORKSPACE -->
     <main id="tab-workspace" class="tab-view workspace-grid">
       <section class="workspace-overview" aria-label="Onboarding overview">
         <div class="workspace-intro">
-          <p class="eyebrow">STAFF WORKSPACE</p>
+
           <h1>Customer onboarding</h1>
-          <p class="muted">Track each case, record verified progress, and take the next approved action.</p>
+
         </div>
         <div class="metric-strip">
           <div class="metric-card"><span>Open cases</span><strong id="metric-open">0</strong></div>
           <div class="metric-card"><span>Waiting on customer</span><strong id="metric-customer">0</strong></div>
-          <div class="metric-card"><span>Staff review</span><strong id="metric-review">0</strong></div>
+          <div class="metric-card"><span>Awaiting SAFI</span><strong id="metric-review">0</strong></div>
           <div class="metric-card"><span>Handoff ready</span><strong id="metric-ready">0</strong></div>
         </div>
       </section>
@@ -76,13 +77,14 @@
       <!-- Left: Case List -->
       <aside class="panel sidebar">
         <div class="panel-head">
-          <h2>Onboarding Cases</h2>
+          <h2>Case queue</h2>
           <button id="open-create-btn" class="btn primary small">+ New Case</button>
         </div>
         <div class="search-row">
-          <input id="case-search" type="search" placeholder="Search org, case ID, email..." />
+          <input id="case-search" type="search" aria-label="Search cases" placeholder="Search cases" />
           <button id="refresh-cases-btn" class="btn ghost small" title="Refresh">↻</button>
         </div>
+        <label class="queue-filter">Stage<select id="case-stage-filter"><option value="">All stages</option><option value="NEW">New</option><option value="INVITED">Invited</option><option value="AWAITING_CUSTOMER">Waiting for customer</option><option value="IN_PROGRESS">In progress</option><option value="AWAITING_SAFI">Awaiting SAFI</option><option value="READY_FOR_TECHNICAL_HANDOFF">Handoff ready</option><option value="SUSPENDED">Paused</option><option value="CANCELLED">Cancelled</option></select></label>
         <div id="case-list" class="case-list"></div>
       </aside>
 
@@ -97,7 +99,7 @@
           <div class="detail-header">
             <div>
               <div class="case-id-line">
-                <span id="detail-business" class="detail-title"></span>
+                <h2 id="detail-business" class="detail-title"></h2>
                 <span id="detail-state-pill" class="badge"></span>
                 <span id="detail-rev-pill" class="badge neutral"></span>
                 <span id="detail-optout-pill" class="badge danger hidden">OPTED OUT</span>
@@ -113,48 +115,47 @@
             </div>
           </div>
 
-          <!-- 5-Step Progress Stepper -->
+          <div id="lifecycle-stepper" class="stepper" aria-label="Case stages"></div>
           <section class="case-brief" aria-labelledby="work-heading">
             <div><h2 id="work-heading"></h2><p id="work-note"></p></div>
-            <button type="button" class="btn" id="work-action" hidden></button>
+            <div class="brief-actions"><button type="button" class="btn" id="work-action" hidden></button><button type="button" class="btn brief-secondary" id="work-secondary" hidden></button></div>
           </section>
-          <div id="lifecycle-stepper" class="stepper"></div>
 
-          <!-- Action Toolbar -->
-          <div class="action-bar">
-            <button id="btn-send-invite" class="btn primary">Send invitation</button>
-            <button id="btn-run-reminder" class="btn secondary" title="Only available for due cases waiting on a customer">Send due reminder</button>
-            <button id="btn-suspend-resume" class="btn ghost">Suspend case</button>
-            <button id="btn-cancel-case" class="btn danger-outline">Cancel case</button>
-            <button id="btn-approve-handoff" class="btn success">Approve technical handoff</button>
+          <div class="case-tools">
+            <nav class="case-tabs" aria-label="Case details">
+              <button type="button" data-case-tab="checklist" class="active" aria-pressed="true">Checklist <span id="tab-checklist-count"></span></button>
+              <button type="button" data-case-tab="emails" aria-pressed="false">Emails <span id="tab-email-count"></span></button>
+              <button type="button" data-case-tab="activity" aria-pressed="false">Activity</button>
+            </nav>
+            <details id="case-actions" class="action-menu">
+              <summary>Case actions</summary>
+              <div class="action-popover">
+                <button id="btn-suspend-resume" class="btn ghost">Pause case</button>
+                <button id="btn-toggle-optout" class="btn ghost">Stop emails</button>
+                <button id="btn-cancel-case" class="btn danger-outline">Cancel case</button>
+              </div>
+            </details>
           </div>
 
-          <!-- Notifications & Honest Mailbox Confirmation -->
-          <div class="card">
+          <section class="card case-section hidden" id="case-section-emails" aria-labelledby="emails-heading">
             <div class="card-head">
-            <h3>Customer emails</h3>
-              <div class="inline-actions" style="align-items:center;">
-                <span id="detail-reminder-status" class="badge neutral">Auto-Reminders: -</span>
-              <span class="muted small">A sent email still needs mailbox confirmation.</span>
-              </div>
+              <div><h3 id="emails-heading">Customer emails</h3><p class="muted small">Verify delivery in the recipient mailbox.</p></div>
+              <button id="btn-run-reminder" class="btn secondary small">Send due reminder</button>
             </div>
+            <p id="detail-reminder-status" class="reminder-status"></p>
             <div id="notifications-list" class="notif-list"></div>
-          </div>
+          </section>
 
-          <!-- Checklist Verification Card -->
-          <div class="card">
+          <section class="card case-section" id="case-section-checklist" aria-labelledby="checklist-heading">
             <div class="card-head">
-            <h3>Customer checklist &amp; staff verification</h3>
-              <div class="inline-actions">
-                <button id="btn-toggle-optout" class="btn ghost small">Toggle Opt-Out</button>
-                <button id="btn-save-checklist" class="btn primary small">Save progress</button>
-              </div>
+              <div><h3 id="checklist-heading">Onboarding checklist</h3><p id="checklist-summary" class="muted small"></p></div>
             </div>
+            <p class="muted checklist-guidance">Review the original email in your staff mailbox. Record the customer’s acknowledgements and the mailbox evidence reference in the checklist.</p>
             <div class="state-advance-row">
               <label>After saving
                 <select id="update-target-state">
-                  <option value="__AUTO__">Continue onboarding when progress is recorded</option>
-                  <option value="">Keep Current State</option>
+                  <option value="__AUTO__">Record reply and start work</option>
+                  <option value="">Save without moving</option>
                   <option value="IN_PROGRESS">Work on customer response</option>
                   <option value="AWAITING_CUSTOMER">Wait for customer information</option>
                   <option value="AWAITING_SAFI">Send to SAFI for review</option>
@@ -164,27 +165,36 @@
               <label>Outstanding step
                 <select id="update-pending-step">
                   <option value="invitation">invitation</option>
-                  <option value="aws_readiness">aws_readiness</option>
-                  <option value="acknowledgements">acknowledgements</option>
-                  <option value="staff_review">staff_review</option>
-                  <option value="handoff">handoff</option>
+                  <option value="aws_readiness">AWS readiness</option>
+                  <option value="acknowledgements">Customer acknowledgements</option>
+                  <option value="staff_review">SAFI review</option>
+                  <option value="handoff">Technical handoff</option>
                 </select>
               </label>
               <label class="grow">Next action
-                <input id="update-next-action" type="text" maxlength="200" placeholder="Harmless next action label" />
+                <input id="update-next-action" type="text" maxlength="200" placeholder="Describe the next action" />
               </label>
             </div>
+            <div class="checklist-columns" aria-hidden="true"><span>Requirement</span><span>Customer</span><span>Staff</span><span>Evidence</span></div>
             <div id="checklist-grid" class="checklist-grid"></div>
-          </div>
+            <section id="follow-up-preview" class="follow-up-preview" aria-labelledby="follow-up-heading" hidden>
+              <h4 id="follow-up-heading">Follow-up email preview</h4>
+              <p class="muted small">To <strong id="follow-up-recipient"></strong> · SAFI onboarding: Follow-up on your setup</p>
+              <p id="follow-up-preview-status" role="status"></p>
+              <ul id="follow-up-questions"></ul>
+              <p class="muted small">Saving schedules the follow-up. The email will include only details that are still missing when it is due.</p>
+            </section>
+            <div class="checklist-footer"><button id="btn-save-checklist" class="btn primary">Save checklist</button></div>
+          </section>
 
-          <!-- Append-Only Audit Evidence -->
-          <div class="card">
+          <section class="card case-section hidden" id="case-section-activity" aria-labelledby="activity-heading">
             <div class="card-head">
-            <h3>Case activity &amp; audit history</h3>
-              <span class="muted small">Append-only · Corrections reference <code>earlier_record_id</code></span>
+              <div><h3 id="activity-heading">Case activity</h3><p class="muted small">A record of changes, evidence, and corrections.</p></div>
             </div>
             <div id="evidence-list" class="evidence-list"></div>
-          </div>
+          </section>
+          <button id="btn-send-invite" type="button" hidden>Send invitation</button>
+          <button id="btn-approve-handoff" type="button" hidden>Approve technical handoff</button>
         </div>
       </section>
 
@@ -192,20 +202,20 @@
       <aside class="panel chat-panel">
         <div class="panel-head chat-head">
           <div>
-            <h2>AI Onboarding Assistant</h2>
+            <h2>Case assistant</h2>
             <div class="muted small" id="assistant-status">Guidance for staff · Changes always require approval</div>
           </div>
-          <button id="btn-wf04-proposal" class="btn secondary small" disabled>Review next step</button>
+          <button id="btn-wf04-proposal" class="btn secondary small" disabled>AI guidance</button>
         </div>
 
         <div class="quick-prompts">
-          <button class="chip-btn" data-prompt="What is the next step for this case?">Next step?</button>
-          <button class="chip-btn" data-prompt="Why is technical handoff blocked or ready right now?">Why blocked?</button>
+          <button class="chip-btn" data-prompt="What is the next step for this case?">Next action</button>
+          <button class="chip-btn" data-prompt="Why is technical handoff blocked or ready right now?">Handoff readiness</button>
           <button class="chip-btn" data-prompt="Summarize this customer's checklist and email delivery status.">Summarize case</button>
-          <button class="chip-btn" data-prompt="Check reminder eligibility and opt-out rules for this case.">Reminder rules?</button>
+          <button class="chip-btn" data-prompt="Check reminder eligibility and opt-out rules for this case.">Reminders</button>
         </div>
 
-        <div id="chat-messages" class="chat-messages">
+        <div id="chat-messages" class="chat-messages" role="log" aria-label="Assistant messages">
           <div class="msg assistant">
             <div class="msg-bubble">
               Select a case and ask about its progress, or request a suggested next step. I do not send emails or change case status; a staff member must approve every action.
@@ -214,7 +224,7 @@
         </div>
 
         <form id="chat-form" class="chat-input-bar">
-          <input id="chat-input" type="text" placeholder="Ask the AI assistant about this case..." autocomplete="off" disabled />
+          <input id="chat-input" aria-label="Message to case assistant" type="text" placeholder="Ask the AI assistant about this case..." autocomplete="off" disabled />
           <button type="submit" class="btn primary" disabled>Send</button>
         </form>
       </aside>
@@ -224,10 +234,10 @@
     <main id="tab-guards" class="tab-view hidden single-scroll">
       <div class="guards-header">
         <div>
-          <h2>Interactive SOW Safeguard Verification</h2>
-          <p class="muted">Demonstrate security, optimistic locking, state machine enforcement, and database immutability live in Chrome—no CLI needed.</p>
+          <h2>Workflow safeguards</h2>
+          <p class="muted">Check access, delivery, and case history safeguards.</p>
         </div>
-        <div class="muted small">Active target case: <code id="guards-case-id">none selected</code></div>
+        <div class="muted small">Selected case: <code id="guards-case-id">none selected</code></div>
       </div>
 
       <div class="guards-grid">
@@ -423,6 +433,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=workspace-5"></script>
 </body>
 </html>

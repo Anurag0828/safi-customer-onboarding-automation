@@ -13,19 +13,19 @@ const TEMPLATES = [
   {
     key: 'listmonk_template_invitation_id',
     name: 'onboarding_invitation',
-    subject: 'SAFI Onboarding Invitation — {{ .Tx.Data.business_name }}',
+    subject: 'SAFI onboarding: Please review your setup',
     file: '/templates/onboarding_invitation.html'
   },
   {
     key: 'listmonk_template_reminder_id',
     name: 'onboarding_reminder',
-    subject: 'SAFI Onboarding Reminder — {{ .Tx.Data.business_name }}',
+    subject: 'SAFI onboarding: Follow-up on your setup',
     file: '/templates/onboarding_reminder.html'
   },
   {
     key: 'listmonk_template_handoff_id',
     name: 'onboarding_handoff_ready',
-    subject: 'SAFI Technical Handoff Ready — {{ .Tx.Data.business_name }}',
+    subject: 'SAFI onboarding: Your next step',
     file: '/templates/onboarding_handoff_ready.html'
   }
 ];
@@ -49,15 +49,37 @@ async function login() {
   return sessionCookie;
 }
 
+async function waitForListmonkReady() {
+  for (let i = 0; i < 20; i += 1) {
+    try {
+      const r = await fetch(`${LISTMONK_URL}/api/health`);
+      if (r.ok) return;
+    } catch {
+      // Listmonk reloads its HTTP server briefly after PUT /api/settings
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
 async function api(cookie, method, endpoint, body) {
-  const res = await fetch(`${LISTMONK_URL}${endpoint}`, {
-    method,
-    headers: {
-      Cookie: cookie,
-      'Content-Type': 'application/json'
-    },
-    body: body ? JSON.stringify(body) : undefined
-  });
+  let res;
+  const maxAttempts = method === 'GET' ? 10 : 1;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      res = await fetch(`${LISTMONK_URL}${endpoint}`, {
+        method,
+        headers: {
+          Cookie: cookie,
+          'Content-Type': 'application/json'
+        },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      break;
+    } catch (err) {
+      if (attempt === maxAttempts) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
   const text = await res.text();
   let json;
   try {
@@ -104,6 +126,7 @@ async function main() {
     smtp: [smtpEntry]
   };
   await api(cookie, 'PUT', '/api/settings', updatedSettings);
+  await waitForListmonkReady();
 
   // 2. Upsert transactional templates
   const existingTemplates = await api(cookie, 'GET', '/api/templates');
