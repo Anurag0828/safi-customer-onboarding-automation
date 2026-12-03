@@ -414,9 +414,9 @@ async function runTests() {
     assert.equal(blocked.json.results?.[0]?.status, 'INVITATION_RECEIPT_REQUIRED');
     const after = await api('GET', `safi/cases/status?case_id=${encodeURIComponent(caseA)}`);
     assert.equal(after.json.case.notifications.filter(n => n.purpose === 'REMINDER').length, 0);
-    record('A07', realSmtp ? 'PENDING_MAILBOX_CONFIRMATION' : 'BLOCKED',
+    record('A07', 'BLOCKED',
       'Real scheduled reminder reaches a verified mailbox and its key cannot send twice',
-      'Unverified invitation suppressed. Complete the mailbox, scheduler, and replay steps in the SAFI drill.');
+      'Unverified invitation suppression passed. Positive scheduler dispatch, actual mailbox receipt, and replay of the sent key still require a live operator test.');
   } catch (err) {
     record('A07', 'FAIL', 'Unverified invitation suppresses reminders', err.message);
   }

@@ -235,6 +235,11 @@ function caseActionGuidance(c) {
   const result = (reply, action = 'NONE', label = '') => ({
     reply, recommended_action_type: action, recommended_action_label: label, guidance_source: 'case_state'
   });
+  const customerDetailsRecorded = ['owner_funded_aws', 'billing_budget', 'delegated_iam', 'service_needs']
+    .every(key => c.checklist?.[key]?.acknowledged && c.checklist[key].has_evidence_ref);
+  if (customerDetailsRecorded && ['INVITED', 'IN_PROGRESS', 'AWAITING_CUSTOMER'].includes(c.state)) {
+    return result('The customer acknowledgements and evidence are recorded. Open the checklist and choose Save and send to SAFI review.', 'ADVANCE_AWAITING_SAFI', 'Open SAFI review');
+  }
 
   switch (c.state) {
     case 'NEW':
@@ -246,10 +251,7 @@ function caseActionGuidance(c) {
     case 'AWAITING_CUSTOMER':
       return result('Record the customer reply when it arrives. While the reply is outstanding, check the Emails tab for the reminder schedule.');
     case 'IN_PROGRESS':
-      return result(c.all_5_checklist_gates_verified
-        ? 'All five checklist requirements are verified. Choose Send to SAFI review, then Save and send to SAFI. Handoff approval becomes available after the case is Awaiting SAFI.'
-        : 'Record the customer evidence and review the checklist. Your next internal step is SAFI review.',
-      'ADVANCE_AWAITING_SAFI', 'Open SAFI review');
+      return result('Record the remaining customer acknowledgements and evidence in the checklist before sending it to SAFI review.');
     case 'AWAITING_SAFI':
       return c.all_5_checklist_gates_verified
         ? result('The case is Awaiting SAFI and all five requirements are verified. A staff member can now approve technical handoff.', 'APPROVE_HANDOFF', 'Go to handoff approval')
@@ -369,7 +371,7 @@ async function handleAssistantChat(reqBody, actorEmail) {
   const reply = String(parsed?.reply || '');
   const requestedAction = String(parsed?.recommended_action_type || 'NONE');
   const handoffAction = requestedAction === 'APPROVE_HANDOFF' || requestedAction === 'ADVANCE_AWAITING_SAFI';
-  const asksAboutProgress = /\b(next (step|action)|handoff|safi review|what (should|do) i do)\b/i.test(userMessage);
+  const asksAboutProgress = /\b(next (step|action)|now next|what next|handoff|safi review|what (should|do) i do)\b/i.test(userMessage);
   const mentionsHandoff = /\b(handoff|hand-off|hand over)\b/i.test(reply);
   const guidance = activeCase && (asksAboutProgress || handoffAction || mentionsHandoff)
     ? caseActionGuidance(activeCase)

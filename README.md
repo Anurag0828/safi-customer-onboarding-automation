@@ -83,7 +83,7 @@ Run the full live & negative test suite against the running stack with one comma
 
 - Uses real PostgreSQL, real n8n workflows, real Listmonk `/api/tx`, real SMTP (if configured), and real AI API calls (`AI_API_KEY`).
 - Any test whose external secret (`AI_API_KEY` or real SMTP configuration) is absent is recorded honestly as `BLOCKED`—never mocked.
-- Outbound email tests (`A03`, `A07`) record `PENDING_MAILBOX_CONFIRMATION` after Listmonk SMTP dispatch returns HTTP 200 rather than claiming delivery from API success alone; confirm delivery manually in the test mailbox and record receipt explicitly per SOW Section 5.3.
+- For `A03`, HTTP 200 from Listmonk records dispatch only. Verify the invitation in the test mailbox and record the actual acknowledgement. The automated `A07` check covers suppression before receipt verification. Complete positive `A07` on the deployed release by verifying the invitation, leaving customer details outstanding, setting a short future due time, observing automatic dispatch, verifying the reminder in the mailbox, and checking that replay of its key sends no additional email.
 - Redacted results and logs are written to `evidence/test-report.json`, `evidence/TEST_SUMMARY.md`, and `evidence/redacted-logs.txt`.
 
 ---
@@ -104,10 +104,12 @@ Run the full live & negative test suite against the running stack with one comma
 ### Staff workflow after an invitation
 
 1. In **Emails**, verify the invitation against the actual mailbox and enter its evidence reference.
-2. Choose **Set follow-up** or **Request missing information**. The checklist previews approved questions for outstanding customer details. Enter a due time and save. When a reminder is due, the workflow checks the current checklist again and skips the send if all customer details are recorded.
-3. When the customer replies, open the original message in the approved staff mailbox. In the case, choose **Record reply**, enter the actual acknowledgements and a mailbox evidence reference, then choose **Save customer reply** in the checklist. Active staff work pauses reminders.
-4. For missing information, choose **Wait for customer information** and set a fresh due time. Otherwise choose **Send to SAFI review** and **Save and send to SAFI**. This records the move to `AWAITING_SAFI`.
+2. If customer details are missing, choose **Set follow-up** or **Request missing information**. The checklist previews approved questions for outstanding details. Enter a due time and save. When the reminder is due, the workflow checks the current checklist again and skips the send if all customer details are recorded.
+3. When the customer replies, open the original message in the approved staff mailbox. Record the actual acknowledgements and mailbox evidence references on the checklist. Choose **Save customer reply** to start staff work if details are still outstanding.
+4. Once all four customer acknowledgements and evidence references are entered, choose **Save and send to SAFI review** below the checklist. The same action saves the evidence and moves the case from Invited, In progress, or Waiting for customer to `AWAITING_SAFI`. A follow-up is optional when details are outstanding.
 5. In staff review, verify the four acknowledgements and the next technical action. **Approve technical handoff** records the staff decision.
+
+Run the local portal regression checks with `node --test tests/portal-workflow.test.cjs`. Run the live SOW suite separately on an authorized test stack.
 
 ### Portal integration contract
 

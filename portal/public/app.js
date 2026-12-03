@@ -17,6 +17,8 @@ const CHECKLIST_LABELS = {
 };
 
 const CUSTOMER_DETAIL_KEYS = ['owner_funded_aws', 'billing_budget', 'delegated_iam', 'service_needs'];
+const REVIEW_SOURCE_STATES = ['INVITED', 'IN_PROGRESS', 'AWAITING_CUSTOMER'];
+const REVIEW_NEXT_ACTION = 'Review customer evidence and confirm technical handoff readiness';
 
 const STAGE_LABELS = {
   NEW: 'New', INVITED: 'Invited', AWAITING_CUSTOMER: 'Waiting for customer',
@@ -240,6 +242,10 @@ function renderCaseDetail() {
   document.getElementById('detail-contact').textContent = c.contact_reference;
   document.getElementById('detail-pending-step').textContent = displayLabel(c.pending_step) || '—';
   document.getElementById('detail-next-action').textContent = c.next_action || '-';
+  const serviceLabels = new Map([...document.querySelectorAll('#create-needs input')].map(input =>
+    [input.value, input.labels[0].textContent.trim()]));
+  document.getElementById('detail-services').textContent = (c.selected_needs || [])
+    .map(value => serviceLabels.get(value) || value).join(', ') || 'None recorded';
 
   // Customer information is a checklist milestone. Actual state transitions remain in Activity.
   const stages = [
@@ -289,16 +295,17 @@ function renderCaseDetail() {
   document.getElementById('update-next-action').value = c.next_action || '';
   const target = document.getElementById('update-target-state');
   const allowed = {
-    INVITED: ['IN_PROGRESS', 'AWAITING_CUSTOMER'],
-    AWAITING_CUSTOMER: ['IN_PROGRESS', 'AWAITING_CUSTOMER'],
-    IN_PROGRESS: ['AWAITING_SAFI', 'AWAITING_CUSTOMER'],
-    AWAITING_SAFI: ['IN_PROGRESS', 'AWAITING_CUSTOMER']
+    INVITED: ['IN_PROGRESS'],
+    AWAITING_CUSTOMER: ['IN_PROGRESS'],
+    AWAITING_SAFI: ['IN_PROGRESS']
   }[c.state] || [];
-  for (const option of target.options) option.hidden = Boolean(option.value) && !allowed.includes(option.value);
+  if (receiptVerified(c) && [...REVIEW_SOURCE_STATES, 'AWAITING_SAFI'].includes(c.state)) allowed.push('AWAITING_CUSTOMER');
+  for (const option of target.options) {
+    option.hidden = Boolean(option.value) && !allowed.includes(option.value);
+    option.disabled = option.hidden;
+  }
   target.value = '';
-  target.dispatchEvent(new Event('change'));
   document.getElementById('followup-due').value = '';
-  document.getElementById('due-field').hidden = true;
   document.getElementById('update-pending-step').disabled = locked;
   document.getElementById('update-next-action').disabled = locked;
   document.getElementById('update-target-state').disabled = locked;
@@ -357,6 +364,7 @@ function renderCaseDetail() {
       </div>`;
     })
     .join('');
+  target.dispatchEvent(new Event('change'));
 
   // Evidence list
   const evList = [...(c.evidence || [])].reverse();
@@ -404,6 +412,26 @@ function readChecklistDraft() {
     };
   });
   return patch;
+}
+
+function checklistReviewStatus(c, checklist) {
+  const available = REVIEW_SOURCE_STATES.includes(c?.state);
+  const missing = available ? missingCustomerDetails(checklist) : [];
+  return { available, missing, ready: available && missing.length === 0 };
+}
+
+function renderChecklistActions() {
+  const draft = readChecklistDraft();
+  const review = checklistReviewStatus(state.selectedCase, draft);
+  const button = document.getElementById('btn-send-review');
+  const help = document.getElementById('review-help');
+  button.hidden = !review.available;
+  button.disabled = !review.ready || document.getElementById('btn-save-checklist').disabled;
+  help.hidden = !review.available;
+  help.textContent = !review.available ? '' : review.ready
+    ? 'Customer details are recorded. You can send this checklist to SAFI review.'
+    : 'Add the customer acknowledgements and their evidence to send this checklist to SAFI review.';
+  renderFollowUpPreview();
 }
 
 function followUpQuestions() {
@@ -455,30 +483,27 @@ function receiptVerified(c) {
 function updateCaseBrief(c) {
   const target = document.getElementById('update-target-state');
   const receipt = receiptVerified(c);
-  const canRequestDetails = receipt && missingCustomerDetails(c.checklist).length > 0;
+  const review = checklistReviewStatus(c, c.checklist);
+  const canRequestDetails = receipt && review.missing.length > 0;
   const invite = (c.notifications || []).find(n => n.purpose === 'INVITATION' && ['SENT','DELIVERY_UNKNOWN'].includes(n.delivery_state));
   const edit = value => {
     showCaseTab('checklist');
     target.value = value;
     const next = document.getElementById('update-next-action');
-    if (value === 'AWAITING_SAFI') {
-      document.getElementById('update-pending-step').value = 'staff_review';
-      next.value = 'Review customer evidence and confirm technical handoff readiness';
-    }
     target.dispatchEvent(new Event('change'));
     (value === 'AWAITING_CUSTOMER' ? document.getElementById('followup-due') : next).focus();
   };
-  const guidance = {
+  const guidance = review.ready
+    ? ['Customer information complete', 'Send the recorded details to SAFI for review.', 'Open SAFI review', openChecklistReview]
+    : {
     NEW: ['Invite the customer', 'Confirm the recipient and send the onboarding invitation.', 'Send invitation', () => document.getElementById('btn-send-invite').click()],
     INVITED: receipt
       ? ['Set a customer follow-up', 'Choose the outstanding step and when the customer should hear from you.', 'Set follow-up', () => edit('AWAITING_CUSTOMER')]
       : ['Verify invitation receipt', 'Confirm delivery in the recipient mailbox and record a reference before scheduling follow-ups.', invite && 'Record receipt', () => openReconcileModal(c.case_id, invite.notification_id, invite.delivery_state)],
-    AWAITING_CUSTOMER: missingCustomerDetails(c.checklist).length
-      ? ['Waiting for customer information', 'When a reply arrives, record the acknowledgement and evidence below.', 'Record reply', () => edit('IN_PROGRESS')]
-      : ['Customer information complete', 'All four customer details are recorded. Continue to staff work when ready.', 'Continue to staff work', () => edit('IN_PROGRESS')],
+    AWAITING_CUSTOMER: ['Waiting for customer information', 'When a reply arrives, record the acknowledgement and evidence below.', 'Record reply', () => edit('IN_PROGRESS')],
     IN_PROGRESS: canRequestDetails
       ? ['Review the customer response', 'Record the answers received and preview a follow-up for the details still missing.', 'Request missing information', () => edit('AWAITING_CUSTOMER')]
-      : ['Review the customer response', 'Save the evidence received and send the case for internal review.', 'Send to SAFI review', () => edit('AWAITING_SAFI')],
+      : ['Review the customer response', 'Record the customer acknowledgements and their evidence.', 'Open checklist', () => showCaseTab('checklist')],
     AWAITING_SAFI: allChecklistReady(c)
       ? ['Awaiting SAFI', 'All five requirements are verified. A staff member can approve the technical handoff.', 'Approve technical handoff', () => document.getElementById('btn-approve-handoff').click()]
       : ['Awaiting SAFI', 'Verify the remaining checklist items before approving handoff.', 'Review checklist', () => showCaseTab('checklist')],
@@ -494,16 +519,18 @@ function updateCaseBrief(c) {
   button.textContent = label || '';
   button.onclick = action || null;
   const secondary = document.getElementById('work-secondary');
-  const secondaryAction = c.state === 'INVITED'
-    ? ['Record reply', 'IN_PROGRESS']
-    : c.state === 'IN_PROGRESS' && canRequestDetails
-      ? ['Send to SAFI review', 'AWAITING_SAFI']
-      : null;
+  const secondaryAction = c.state === 'INVITED' && !review.ready ? ['Record reply', 'IN_PROGRESS'] : null;
   const waitingForCustomer = c.state === 'AWAITING_CUSTOMER';
   secondary.hidden = !secondaryAction && !waitingForCustomer;
   secondary.textContent = waitingForCustomer ? 'View reminders' : secondaryAction?.[0] || '';
   secondary.onclick = waitingForCustomer ? () => showCaseTab('emails') :
     secondaryAction ? () => edit(secondaryAction[1]) : null;
+}
+
+function openChecklistReview() {
+  showCaseTab('checklist');
+  const button = document.getElementById('btn-send-review');
+  (button.disabled ? document.getElementById('update-target-state') : button).focus();
 }
 
 function renderReminderStatus(c) {
@@ -593,8 +620,10 @@ async function runWf04Proposal() {
   if (caseId !== state.selectedCaseId || revision !== state.selectedCase?.revision) return;
   const g = r.json.guidance || {};
   const handoffProposal = /handoff|staff.review/i.test(String(g.proposed_next_step || '') + ' ' + String(g.explanation || ''));
-  if (r.json.case_guidance && (handoffProposal || ['IN_PROGRESS', 'AWAITING_SAFI'].includes(r.json.verified_case_state))) {
-    appendChatMessage('assistant', r.json.case_guidance.reply, 'Based on the saved case');
+  const reviewReady = checklistReviewStatus(state.selectedCase, state.selectedCase.checklist).ready;
+  if (r.json.case_guidance && (reviewReady || handoffProposal || r.json.verified_case_state === 'AWAITING_SAFI')) {
+    const reviewShortcut = reviewReady ? { label: 'Open SAFI review', onClick: openChecklistReview } : null;
+    appendChatMessage('assistant', r.json.case_guidance.reply, 'Based on the saved case', reviewShortcut);
     return;
   }
   const msg = `Proposed Step: ${g.proposed_next_step}\n\n${g.explanation}\n\nChecklist Keys: ${(g.suggested_checklist_keys || []).join(', ') || 'none'}`;
@@ -635,11 +664,12 @@ async function sendChatPrompt(text) {
   const c = state.selectedCase;
   const action = r.json.recommended_action_type;
   let shortcut = null;
-  if ((action === 'ADVANCE_AWAITING_SAFI' && c?.state === 'IN_PROGRESS') ||
-      (action === 'APPROVE_HANDOFF' && c?.state === 'AWAITING_SAFI' && allChecklistReady(c)) ||
+  if (action === 'ADVANCE_AWAITING_SAFI' && checklistReviewStatus(c, c?.checklist).ready) {
+    shortcut = { label: 'Open SAFI review', onClick: openChecklistReview };
+  } else if ((action === 'APPROVE_HANDOFF' && c?.state === 'AWAITING_SAFI' && allChecklistReady(c)) ||
       (action === 'SEND_INVITE' && c?.state === 'NEW')) {
     shortcut = {
-      label: action === 'ADVANCE_AWAITING_SAFI' ? 'Open SAFI review action' : 'Go to next action',
+      label: 'Go to next action',
       onClick: () => {
         const button = document.getElementById('work-action');
         if (!button.hidden) button.focus();
@@ -681,15 +711,19 @@ function renderOverviewTab() {
     .join('');
   document.getElementById('manifest-summary').innerHTML = `
     <div class="small" style="margin-bottom:8px;">
-      <strong>Release:</strong> <code>${esc(man.git_tag || man.release_version)}</code> · <strong>Git SHA:</strong> <code>${esc(man.git_sha)}</code> · <strong>Template SHA-256:</strong> <code>${esc(man.template?.digest_sha256)}</code>
+      <strong>Release:</strong> <code>${esc(man.git_tag || man.release_version)}</code> · <strong>Git SHA:</strong> <code>${esc(man.git_sha || 'Unpinned')}</code> · <strong>Template SHA-256:</strong> <code>${esc(man.template?.digest_sha256)}</code>
     </div>
     <table><thead><tr><th>Service</th><th>Pinned Tag</th><th>Pinned Digest</th></tr></thead><tbody>${imgs}</tbody></table>`;
 
   const rep = ov.test_report || {};
+  const recordedReleaseMatches = man.git_sha && rep.git_sha === man.git_sha;
+  document.getElementById('evidence-match-note').textContent = recordedReleaseMatches
+    ? 'The report Git SHA matches the manifest. Check the environment and verdicts before sign-off.'
+    : 'Current release evidence is pending. Any results below are historical until their Git SHA matches a pinned manifest.';
   const rows = (rep.results || [])
     .map((r) => `<tr><td><strong>${esc(r.id)}</strong></td><td><span class="badge ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.expected)}</td><td>${esc(r.observed)}</td></tr>`)
     .join('');
-  document.getElementById('evidence-meta').textContent = rep.generated_at_utc ? `Generated ${rep.generated_at_utc} · Git ${rep.git_sha}` : '';
+  document.getElementById('evidence-meta').textContent = rep.generated_at_utc ? `Generated ${rep.generated_at_utc} · Git ${rep.git_sha || 'Unrecorded'}` : '';
   document.getElementById('evidence-table-wrap').innerHTML = `
     <table><thead><tr><th>ID</th><th>Verdict</th><th>Expected</th><th>Observed</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -749,22 +783,30 @@ function wireEvents() {
   document.getElementById('refresh-overview-btn').addEventListener('click', loadOverview);
 
   // Create modal
+  const createForm = document.getElementById('create-case-form');
   const toggleCreate = (show) => document.getElementById('create-modal').classList.toggle('hidden', !show);
   document.getElementById('open-create-btn').addEventListener('click', () => toggleCreate(true));
   document.getElementById('close-create-btn').addEventListener('click', () => toggleCreate(false));
   document.getElementById('cancel-create-btn').addEventListener('click', () => toggleCreate(false));
 
-  document.getElementById('create-case-form').addEventListener('submit', async (e) => {
+  createForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('create-error');
     errEl.classList.add('hidden');
+    const needs = [...createForm.querySelectorAll('input[name="selected_needs"]:checked')].map(input => input.value);
+    if (!needs.length) {
+      errEl.textContent = 'Select at least one service requested by the customer.';
+      errEl.classList.remove('hidden');
+      createForm.querySelector('input[name="selected_needs"]').focus();
+      return;
+    }
     const r = await api('/api/cases', {
       method: 'POST',
       body: JSON.stringify({
         business_name: document.getElementById('create-business').value,
         contact_reference: document.getElementById('create-email').value,
         authorized_contact_flag: document.getElementById('create-consent').checked,
-        selected_needs: Array.from(document.getElementById('create-needs').selectedOptions).map((option) => option.value),
+        selected_needs: needs,
         next_action: document.getElementById('create-next-action').value
       })
     });
@@ -773,10 +815,11 @@ function wireEvents() {
       errEl.classList.remove('hidden');
       return;
     }
+    createForm.reset();
     toggleCreate(false);
     toast(`Created case ${r.json.case_id} (NEW · rev 1)`);
-    state.selectedCaseId = r.json.case_id;
-    await loadCases(true);
+    await selectCase(r.json.case_id);
+    await loadCases(false);
   });
 
   // Reconcile modal
@@ -885,7 +928,7 @@ function wireEvents() {
     await selectCase(state.selectedCaseId);
   });
 
-  document.getElementById('checklist-grid').addEventListener('input', renderFollowUpPreview);
+  document.getElementById('checklist-grid').addEventListener('input', renderChecklistActions);
   document.getElementById('update-target-state').addEventListener('change', e => {
     const followUp = e.target.value === 'AWAITING_CUSTOMER';
     document.getElementById('due-field').hidden = !followUp;
@@ -895,65 +938,75 @@ function wireEvents() {
       document.getElementById('update-next-action').value = 'Collect outstanding customer details';
     }
     document.getElementById('btn-save-checklist').textContent = {
-      AWAITING_SAFI: 'Save and send to SAFI',
       AWAITING_CUSTOMER: 'Save follow-up',
-      IN_PROGRESS: 'Save customer reply',
-      __AUTO__: 'Save customer reply'
+      IN_PROGRESS: 'Save customer reply'
     }[e.target.value] || 'Save checklist';
-    renderFollowUpPreview();
+    renderChecklistActions();
   });
-  document.getElementById('btn-save-checklist').addEventListener('click', async () => {
-    if (!state.selectedCase) return;
+  const saveButton = document.getElementById('btn-save-checklist');
+  const sendReviewButton = document.getElementById('btn-send-review');
+  let updatingChecklist = false;
+  async function saveChecklist(sendToReview = false) {
+    const current = state.selectedCase;
+    if (!current || updatingChecklist || saveButton.disabled) return;
     const patch = readChecklistDraft();
+    const ts = sendToReview ? 'AWAITING_SAFI' : document.getElementById('update-target-state').value;
+    if (sendToReview && !checklistReviewStatus(current, patch).ready) {
+      return toast('Add the customer acknowledgements and their evidence before sending to SAFI review.', true);
+    }
     const body = {
-      expected_revision: state.selectedCase.revision,
-      pending_step: document.getElementById('update-pending-step').value,
-      next_action: document.getElementById('update-next-action').value.trim() || undefined,
+      expected_revision: current.revision,
+      target_state: ts || undefined,
+      pending_step: sendToReview ? 'staff_review' : document.getElementById('update-pending-step').value,
+      next_action: sendToReview ? REVIEW_NEXT_ACTION : document.getElementById('update-next-action').value.trim() || undefined,
       checklist_patch: patch
     };
-    const ts = document.getElementById('update-target-state').value;
     const newEvidence = Object.entries(patch).some(([key,item]) => {
-      const old = state.selectedCase.checklist?.[key] || {};
+      const old = current.checklist?.[key] || {};
       return Object.entries(item).some(([field,value]) => value !== old[field] && Boolean(value));
     });
-    if (state.selectedCase.state === 'AWAITING_CUSTOMER' && (ts === '__AUTO__' || ts === 'IN_PROGRESS') && !newEvidence && missingCustomerDetails(state.selectedCase.checklist).length)
+    if (current.state === 'AWAITING_CUSTOMER' && ts === 'IN_PROGRESS' && !newEvidence && missingCustomerDetails(current.checklist).length)
       return toast('Record the customer response in the checklist before starting staff work.', true);
-    if (ts === '__AUTO__') {
-      if (['INVITED', 'AWAITING_CUSTOMER'].includes(state.selectedCase.state)) {
-        body.target_state = 'IN_PROGRESS';
-      }
-    } else if (ts) {
-      body.target_state = ts;
-    }
     if (body.target_state === 'AWAITING_CUSTOMER') {
-      if (!receiptVerified(state.selectedCase)) return toast('Verify invitation receipt before scheduling a follow-up.', true);
-      if (!missingCustomerDetails(patch).length) return toast('All customer details are recorded. Send the case to SAFI review.', true);
+      if (!receiptVerified(current)) return toast('Verify invitation receipt before scheduling a follow-up.', true);
+      if (!missingCustomerDetails(patch).length) return toast('All customer details are recorded. Use Save and send to SAFI review.', true);
       if (!followUpQuestions()) return toast('Refresh the workspace to load the approved follow-up questions.', true);
       const due = new Date(document.getElementById('followup-due').value);
       if (!(due.getTime() > Date.now())) return toast('Choose a future follow-up date and time.', true);
       body.due_at = due.toISOString();
       if (!body.next_action || body.pending_step === 'invitation') return toast('Choose an outstanding checklist step and describe what is needed.', true);
     }
-    if (state.selectedCase.state === 'INVITED' && ['IN_PROGRESS', 'AWAITING_CUSTOMER', 'AWAITING_SAFI'].includes(body.target_state)) {
+    if (current.state === 'INVITED' && ['IN_PROGRESS', 'AWAITING_CUSTOMER'].includes(body.target_state)) {
       const hasNewAcknowledgement = Object.entries(patch).some(([key, item]) => {
         const label = CHECKLIST_LABELS[key];
-        const wasAcknowledged = Boolean(state.selectedCase.checklist?.[key]?.acknowledged);
+        const wasAcknowledged = Boolean(current.checklist?.[key]?.acknowledged);
         return label.boolKey === 'acknowledged' && item.acknowledged && !wasAcknowledged && String(item.evidence_ref || '').trim();
       });
-      const stepAdvanced = body.pending_step !== state.selectedCase.pending_step
-        || (body.next_action && body.next_action !== state.selectedCase.next_action);
+      const stepAdvanced = body.pending_step !== current.pending_step
+        || (body.next_action && body.next_action !== current.next_action);
       if (!hasNewAcknowledgement && !stepAdvanced && !body.due_at) {
         return toast('Record a customer acknowledgement with its evidence, or move the pending step / next action forward before starting work.', true);
       }
     }
-    const r = await api(`/api/cases/${encodeURIComponent(state.selectedCaseId)}/update`, {
-      method: 'POST',
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) return toast(`${r.json.status || r.status}`, true);
-    toast(body.target_state === 'AWAITING_CUSTOMER' ? 'Follow-up scheduled' : `Checklist saved · ${displayLabel(r.json.state)}`);
-    await selectCase(state.selectedCaseId);
-  });
+    updatingChecklist = true;
+    saveButton.disabled = true;
+    sendReviewButton.disabled = true;
+    try {
+      const r = await api(`/api/cases/${encodeURIComponent(current.case_id)}/update`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+      if (!r.ok) return toast(`${r.json.status || r.status}`, true);
+      toast(ts === 'AWAITING_CUSTOMER' ? 'Follow-up scheduled' : `Checklist saved · ${displayLabel(r.json.state)}`);
+      if (state.selectedCaseId === current.case_id) await selectCase(current.case_id);
+    } finally {
+      updatingChecklist = false;
+      if (state.selectedCase === current) saveButton.disabled = false;
+      renderChecklistActions();
+    }
+  }
+  saveButton.addEventListener('click', () => saveChecklist());
+  sendReviewButton.addEventListener('click', () => saveChecklist(true));
 
   document.getElementById('btn-approve-handoff').addEventListener('click', async () => {
     if (state.selectedCase?.state !== 'AWAITING_SAFI' || !allChecklistReady(state.selectedCase)) {
@@ -1033,63 +1086,16 @@ function wireEvents() {
         outEl.textContent = `HTTP ${jump.status}\n${JSON.stringify(jump.json, null, 2)}`;
         await loadCases(true);
       } else if (g === 'handoff') {
-        let targetId = null;
-        let targetRev = null;
-        const selectedForReview = state.selectedCase?.state === 'AWAITING_SAFI' && !allChecklistReady(state.selectedCase);
-        if (selectedForReview) {
-          targetId = state.selectedCase.case_id;
-          targetRev = state.selectedCase.revision;
+        const current = state.selectedCase;
+        if (!current || allChecklistReady(current) || ['CANCELLED', 'READY_FOR_TECHNICAL_HANDOFF'].includes(current.state)) {
+          outEl.textContent = 'Select a pending QA case with an incomplete checklist in Workspace, then try again.';
+          return;
         }
-        if (!targetId) {
-          const reviewCase = state.cases.find((c) => c.state === 'AWAITING_SAFI' && c.case_id !== state.selectedCaseId);
-          if (reviewCase) {
-            const stRes = await api(`/api/cases/${encodeURIComponent(reviewCase.case_id)}`);
-            if (stRes.ok && stRes.json.case && !allChecklistReady(stRes.json.case)) {
-              targetId = stRes.json.case.case_id;
-              targetRev = stRes.json.case.revision;
-            }
-          }
-        }
-        if (!targetId) {
-          const c = await api('/api/cases', {
-            method: 'POST',
-            body: JSON.stringify({
-              business_name: 'Incomplete Handoff Probe',
-              contact_reference: (state.overview?.config?.allowed_test_recipients || ['test@example.com'])[0],
-              authorized_contact_flag: true,
-              selected_needs: ['safi-office-base']
-            })
-          });
-          if (!c.ok) { outEl.textContent = JSON.stringify(c.json, null, 2); return; }
-          const inv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/invite`, {
-            method: 'POST',
-            body: JSON.stringify({ expected_revision: 1 })
-          });
-          if (!inv.ok) { outEl.textContent = JSON.stringify(inv.json, null, 2); return; }
-          const mv = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
-            method: 'POST',
-            body: JSON.stringify({
-              expected_revision: inv.json.revision || 2,
-              target_state: 'IN_PROGRESS',
-              pending_step: 'aws_readiness',
-              next_action: 'Record the first customer progress update'
-            })
-          });
-          if (!mv.ok) { outEl.textContent = JSON.stringify(mv.json, null, 2); return; }
-          const review = await api(`/api/cases/${encodeURIComponent(c.json.case_id)}/update`, {
-            method: 'POST',
-            body: JSON.stringify({ expected_revision: mv.json.revision, target_state: 'AWAITING_SAFI' })
-          });
-          if (!review.ok) { outEl.textContent = JSON.stringify(review.json, null, 2); return; }
-          targetId = c.json.case_id;
-          targetRev = review.json.revision;
-          await loadCases(true);
-        }
-        const r = await api(`/api/cases/${encodeURIComponent(targetId)}/handoff`, {
+        const r = await api(`/api/cases/${encodeURIComponent(current.case_id)}/handoff`, {
           method: 'POST',
-          body: JSON.stringify({ expected_revision: targetRev })
+          body: JSON.stringify({ expected_revision: current.revision })
         });
-        outEl.textContent = `Target: ${targetId}\nHTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
+        outEl.textContent = `Target: ${current.case_id}\nHTTP ${r.status}\n${JSON.stringify(r.json, null, 2)}`;
       } else if (g === 'duplicate') {
         const dupKey = `dup-probe-${Date.now()}`;
         const payload = {

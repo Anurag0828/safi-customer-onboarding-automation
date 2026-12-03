@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="portal-interface" content="safi-case-workspace-2" />
   <title>SAFI Customer Onboarding — Staff Console & AI Assistant</title>
-  <link rel="stylesheet" href="/styles.css?v=workspace-5" />
+  <link rel="stylesheet" href="/styles.css?v=workspace-6" />
 </head>
 <body>
   <div id="login-screen" class="login-backdrop hidden">
@@ -112,6 +112,9 @@
               <div class="meta-line">
                 <span><strong>Next Required Action:</strong> <span id="detail-next-action"></span></span>
               </div>
+              <div class="meta-line">
+                <span><strong>Services requested:</strong> <span id="detail-services"></span></span>
+              </div>
             </div>
           </div>
 
@@ -154,11 +157,9 @@
             <div class="state-advance-row">
               <label>After saving
                 <select id="update-target-state">
-                  <option value="__AUTO__">Record reply and start work</option>
                   <option value="">Save without moving</option>
                   <option value="IN_PROGRESS">Work on customer response</option>
                   <option value="AWAITING_CUSTOMER">Wait for customer information</option>
-                  <option value="AWAITING_SAFI">Send to SAFI for review</option>
                 </select>
               </label>
               <label id="due-field" hidden>Follow-up due (local time)<input type="datetime-local" id="followup-due" /></label>
@@ -184,7 +185,11 @@
               <ul id="follow-up-questions"></ul>
               <p class="muted small">Saving schedules the follow-up. The email will include only details that are still missing when it is due.</p>
             </section>
-            <div class="checklist-footer"><button id="btn-save-checklist" class="btn primary">Save checklist</button></div>
+            <div class="checklist-footer">
+              <p id="review-help" class="muted small" aria-live="polite" hidden></p>
+              <button id="btn-save-checklist" type="button" class="btn primary">Save checklist</button>
+              <button id="btn-send-review" type="button" class="btn primary" aria-describedby="review-help" hidden>Save and send to SAFI review</button>
+            </div>
           </section>
 
           <section class="card case-section hidden" id="case-section-activity" aria-labelledby="activity-heading">
@@ -280,7 +285,7 @@
           <h3>6. Premature Handoff Refused (<code>409 HANDOFF_GATES_INCOMPLETE</code>)</h3>
           <p class="muted small">Invokes the handoff approval on a case awaiting staff review with an incomplete checklist.</p>
           <button class="btn secondary" data-guard="handoff">Test Premature Handoff</button>
-          <pre class="guard-out" id="guard-out-handoff">Click to test...</pre>
+          <pre class="guard-out" id="guard-out-handoff">Select a pending QA case with an incomplete checklist.</pre>
         </div>
 
         <div class="card guard-card">
@@ -296,7 +301,7 @@
     <main id="tab-evidence" class="tab-view hidden single-scroll">
       <div class="evidence-notice">
         <strong>Evidence is tied to a recorded source revision.</strong>
-        <span>The test report records the revision actually exercised. Recheck scheduled delivery with approved test mailboxes before signing off on this build.</span>
+        <span id="evidence-match-note">Loading test evidence…</span>
       </div>
       <div class="evidence-top-grid">
         <div class="card">
@@ -348,22 +353,20 @@
           <input type="checkbox" id="create-consent" />
           <span>Authorized Contact Consent Confirmed (<code>authorized_contact_flag = true</code>)</span>
         </label>
-        <label class="field">
-          <span>Services requested</span>
-          <select id="create-needs" required multiple size="5" aria-describedby="needs-help">
-            <option value="safi-office-base">SAFI Office setup</option>
-            <option value="aws-account-setup">AWS account setup</option>
-            <option value="billing-budget-alerts">Billing and budget alerts</option>
-            <option value="delegated-iam-access">Delegated IAM access</option>
-            <option value="transactional-email-guidance">Transactional email guidance</option>
-          </select>
-          <small class="muted" id="needs-help">Select one or more services requested by the customer.</small>
-        </label>
+        <fieldset id="create-needs" class="field service-options" aria-describedby="needs-help">
+          <legend>Services requested</legend>
+          <p class="muted small" id="needs-help">Tick each service the customer requested. Select at least one.</p>
+          <label><input type="checkbox" name="selected_needs" value="safi-office-base" /> SAFI Office setup</label>
+          <label><input type="checkbox" name="selected_needs" value="aws-account-setup" /> AWS account setup</label>
+          <label><input type="checkbox" name="selected_needs" value="billing-budget-alerts" /> Billing and budget alerts</label>
+          <label><input type="checkbox" name="selected_needs" value="delegated-iam-access" /> Delegated IAM access</label>
+          <label><input type="checkbox" name="selected_needs" value="transactional-email-guidance" /> Transactional email guidance</label>
+        </fieldset>
         <label class="field">
           <span>Initial Next Action (keep non-sensitive)</span>
           <input type="text" id="create-next-action" required maxlength="200" value="Send staff-approved onboarding invitation" />
         </label>
-        <div id="create-error" class="alert error hidden"></div>
+        <div id="create-error" class="alert error hidden" role="alert"></div>
         <div class="modal-actions">
           <button type="button" id="cancel-create-btn" class="btn ghost">Cancel</button>
           <button type="submit" class="btn primary">Create Case (NEW · rev 1)</button>
@@ -433,6 +436,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=workspace-5"></script>
+  <script src="/app.js?v=workspace-6"></script>
 </body>
 </html>

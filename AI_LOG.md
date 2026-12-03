@@ -3,6 +3,8 @@
 **Project:** SAFI Customer Onboarding Automation (SOW 038 v1.1)  
 **Rule (SOW Section 3):** Contemporaneous record of AI tool/model, task, outcome, and corrections. **Never include secrets, passwords, API keys, payment data, or private customer PII.**
 
+**2026-12-03 UTC · Codex / GPT-6.2-sol.** Traced the missing review action to the portal stage filter; added direct review submission, service checkboxes, and a safer handoff probe. Created two separate QA cases on the deployed rc.4. Verified real WF04 guidance before and after staff confirmation on one case and pause, resume, and activity on the other. Verified the candidate changes with local portal checks and an isolated database running the repository migrations. Current-release mailbox, scheduler, full-stack deployment and SAFI acceptance remain open.
+
 ---
 
 | Timestamp (UTC) | Tool / Model | Task | Outcome | Human / Verification Adjustments |

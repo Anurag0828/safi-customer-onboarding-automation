@@ -493,7 +493,13 @@ button:disabled { cursor: not-allowed; }
 .check-control { display: flex; align-items: center; gap: 5px; font-size: 12px; min-height: 32px; }
 .check-control input { margin: 0; accent-color: #5140ac; width: 16px; height: 16px; }
 .chk-ref-input { width: 100%; font-size: 12px; }
-.checklist-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+.checklist-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.checklist-footer p { flex: 1 1 210px; margin: 0; }
+.service-options { min-width: 0; padding: 8px 12px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.service-options legend { padding: 0 4px; }
+.service-options p { margin: 0 0 4px; }
+.service-options label { display: flex; align-items: center; gap: 8px; min-height: 26px; cursor: pointer; font-weight: 500; }
+.service-options input { margin: 0; accent-color: var(--primary); }
 
 .reminder-status { margin: 10px 0 13px; padding: 10px 12px; border-radius: 8px; background: #f0f1f9; color: #4a536d; }
 .reminder-status.due { color: #17614e; background: #e7f4ee; }
